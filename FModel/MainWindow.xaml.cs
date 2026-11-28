@@ -255,6 +255,7 @@ public partial class MainWindow
     private async void OnMappingsReload(object sender, ExecutedRoutedEventArgs e)
     {
         await _applicationView.CUE4Parse.InitMappings(true);
+        _applicationView.RefreshAssetResolution();
     }
 
     private void OnOpenAvalonFinder()

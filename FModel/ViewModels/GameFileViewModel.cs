@@ -217,14 +217,16 @@ public class GameFileViewModel(GameFile asset) : ViewModel
                 {
                     ResolveByPackage(resolve, provider);
                 }
+
+                Resolved |= resolve;
             }
             catch (Exception e)
             {
+                Resolved &= ~resolve;
+                if ((resolve & EResolveCompute.Category) != 0)
+                    _canResolveMeshPreview = false;
+
                 Log.Error(e, "Failed to resolve asset {AssetName} ({Resolver})", Asset.Path, resolve.ToStringBitfield());
-            }
-            finally
-            {
-                Resolved |= resolve;
             }
         }
     }

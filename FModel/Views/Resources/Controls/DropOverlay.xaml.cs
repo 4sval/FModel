@@ -99,6 +99,7 @@ public partial class DropOverlay : UserControl
                 try
                 {
                     _applicationView.CUE4Parse.ApplyMappingFile(_path);
+                    _applicationView.RefreshAssetResolution();
                 }
                 catch (Exception ex)
                 {

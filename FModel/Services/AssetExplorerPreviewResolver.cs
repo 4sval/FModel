@@ -44,6 +44,7 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
 
         _resolutionTimer.Tick += OnResolutionTick;
         _settings.PropertyChanged += OnSettingsChanged;
+        _applicationView.AssetResolutionRequested += OnAssetResolutionRequested;
         foreach (var view in new[] { grid, list, packages })
         {
             view.ItemContainerGenerator.StatusChanged += OnContainersGenerated;
@@ -71,6 +72,7 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
         _resolutionTimer.Stop();
         _resolutionTimer.Tick -= OnResolutionTick;
         _settings.PropertyChanged -= OnSettingsChanged;
+        _applicationView.AssetResolutionRequested -= OnAssetResolutionRequested;
         foreach (var view in new[] { _views.Grid, _views.List, _views.Packages })
         {
             view.ItemContainerGenerator.StatusChanged -= OnContainersGenerated;
@@ -118,6 +120,8 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
         if (view != packages)
             ScheduleMeshPreviews();
     }
+
+    private void OnAssetResolutionRequested(object sender, EventArgs e) => ScheduleAssetResolution();
 
     private void ScheduleAssetResolution()
     {

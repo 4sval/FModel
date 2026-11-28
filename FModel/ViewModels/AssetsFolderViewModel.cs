@@ -176,9 +176,9 @@ public class TreeItem : ViewModel
 
     private bool _resolvingCategory;
 
-    private void ResolveCategoryFilter()
+    public void ResolveCategoryFilter()
     {
-        if (_resolvingCategory)
+        if (_resolvingCategory || SelectedCategory is EAssetCategory.All)
             return;
 
         var assets = AssetsList.Assets.Where(file => file.NeedsResolution(EResolveCompute.Category)).ToArray();
