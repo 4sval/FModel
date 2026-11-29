@@ -2,12 +2,9 @@ using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Forms;
 using CUE4Parse.GameTypes.Nascar.Assets.Exports;
-using CUE4Parse.FileProvider;
-using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Animation;
 using CUE4Parse.UE4.Assets.Exports.Engine;
@@ -16,7 +13,6 @@ using CUE4Parse.UE4.Assets.Exports.Houdini;
 using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.Paper2D;
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
-using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Engine;
 using CUE4Parse.UE4.Versions;
 using CUE4Parse_Conversion.Options;
@@ -74,12 +70,12 @@ public class SnooperViewModel : ViewModel, IDisposable
         Bridge.Host = new FModelBridgeHost();
         Bridge.PendingRequestChanged += request => PendingRequest = request;
 
-        _host = new SnooperHost(() => new EditorWindow(htz, width, height, ApplicationService.ApplicationView.CUE4Parse.Provider, startVisible: false, closeHides: true), OnStartupFailure);
+        _host = new SnooperHost(() => new EditorWindow(htz, width, height, ApplicationService.ApplicationView.CUE4Parse.Provider, startVisible: false, closeHides: true), OnStartupFailure, GameFileViewModel.MaxPreviewSize);
         _sun = new SunActor();
         _environment = new EnvironmentActor();
     }
 
-    public Task<byte[]> RenderMeshPreviewAsync(IFileProvider provider, GameFile asset, ETexturePlatform platform) => _host.RenderMeshPreviewAsync(provider, asset, platform);
+    public byte[] RenderMeshPreview(UObject asset) => _host.RenderMeshPreview(asset, (float) SystemParameters.PrimaryScreenHeight);
 
     public void CloseMeshPreviews() => _host.CloseMeshPreviews();
 
@@ -96,6 +92,7 @@ public class SnooperViewModel : ViewModel, IDisposable
             UIRMesh ir => new MeshActor(ir),
             UHoudiniStaticMesh hsm => new MeshActor(hsm),
             USkinnedAsset sa => new MeshActor(sa),
+            USkeleton sk => new MeshActor(sk),
             UGeometryCollection gc => new MeshActor(gc),
             UAnimationAsset anim => new MeshActor(anim),
             UMaterialInterface mat => new MaterialActor(mat),

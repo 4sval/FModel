@@ -24,8 +24,8 @@
             <Grid Width="20"
                   Height="20"
                   Margin="0 0 8 0">
-                <Image x:Name="Preview" Stretch="Uniform" Source="{Binding DisplayPreviewImage}"
-                       controls:ImageAnimation.Frames="{Binding DisplayPreviewImage.(controls:ImageAnimation.Frames)}" />
+                <Image x:Name="Preview" Stretch="Uniform" Source="{Binding PreviewImage}"
+                       controls:ImageAnimation.Frames="{Binding PreviewImage.(controls:ImageAnimation.Frames)}" />
                 <Path x:Name="FallbackIcon"
                       Stretch="Uniform" IsHitTestVisible="False">
                     <Path.Style>
@@ -38,7 +38,7 @@
                                     <Setter Property="Visibility"
                                             Value="Visible" />
                                 </DataTrigger>
-                            <DataTrigger Binding="{Binding MeshPreviewImage, Converter={x:Static converters:IsNullToBoolReversedConverter.Instance}}" Value="True">
+                            <DataTrigger Binding="{Binding IsRenderedPreview}" Value="True">
                                 <Setter Property="Visibility" Value="Visible" />
                                 <Setter Property="Width" Value="8" />
                                 <Setter Property="Height" Value="8" />

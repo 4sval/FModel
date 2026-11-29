@@ -656,14 +656,14 @@
                                     <Style TargetType="ToggleButton"
                                            BasedOn="{StaticResource ModernToggleButtonStyle}">
                                         <Setter Property="ToolTip"
-                                                Value="Preview Textures (OFF)" />
+                                                Value="Preview Thumbnails (OFF)" />
                                         <Style.Triggers>
                                             <Trigger Property="IsChecked"
                                                      Value="True">
                                                 <Setter Property="Background"
                                                         Value="MediumPurple" />
                                                 <Setter Property="ToolTip"
-                                                        Value="Preview Textures (ON)" />
+                                                        Value="Preview Thumbnails (ON)" />
                                             </Trigger>
                                         </Style.Triggers>
                                     </Style>

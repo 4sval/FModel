@@ -78,7 +78,7 @@ namespace FModel.ViewModels;
 
 public class GameFileViewModel(GameFile asset) : ViewModel
 {
-    private const int MaxPreviewSize = 128;
+    public const int MaxPreviewSize = 128;
 
     private ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
     private EGame? GameVersion => _applicationView.CUE4Parse?.Provider.Versions.Game;
@@ -151,36 +151,14 @@ public class GameFileViewModel(GameFile asset) : ViewModel
     public ImageSource PreviewImage
     {
         get => _previewImage;
-        private set
-        {
-            if (SetProperty(ref _previewImage, value))
-                RaisePropertyChanged(nameof(DisplayPreviewImage));
-        }
+        private set => SetProperty(ref _previewImage, value);
     }
 
-    private BitmapSource _meshPreviewImage;
-    public BitmapSource MeshPreviewImage
+    private bool _isRenderedPreview;
+    public bool IsRenderedPreview
     {
-        get => _meshPreviewImage;
-        set
-        {
-            if (SetProperty(ref _meshPreviewImage, value))
-                RaisePropertyChanged(nameof(DisplayPreviewImage));
-        }
-    }
-
-    public ImageSource DisplayPreviewImage => MeshPreviewImage ?? PreviewImage;
-
-    private volatile bool _canResolveMeshPreview;
-    public bool CanResolveMeshPreview => _canResolveMeshPreview && (!AssetCategory.IsOfCategory(EAssetCategory.Materials) || UserSettings.Default.PreviewMaterialThumbnails);
-
-    public bool TryBeginMeshPreview()
-    {
-        if (!CanResolveMeshPreview)
-            return false;
-
-        _canResolveMeshPreview = false;
-        return true;
+        get => _isRenderedPreview;
+        private set => SetProperty(ref _isRenderedPreview, value);
     }
 
     private int _numTextures = 0;
@@ -223,9 +201,6 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             catch (Exception e)
             {
                 Resolved &= ~resolve;
-                if ((resolve & EResolveCompute.Category) != 0)
-                    _canResolveMeshPreview = false;
-
                 Log.Error(e, "Failed to resolve asset {AssetName} ({Resolver})", Asset.Path, resolve.ToStringBitfield());
             }
         }
@@ -260,7 +235,8 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         if ((resolve & EResolveCompute.Category) != 0)
             ResolveCategory((AbstractUePackage) pkg, pointer, export);
 
-        if (AssetCategory is not (EAssetCategory.Texture or EAssetCategory.AnimatedTexture or EAssetCategory.ItemDefinitionBase))
+        if (AssetCategory is not (EAssetCategory.Texture or EAssetCategory.AnimatedTexture or EAssetCategory.ItemDefinitionBase or EAssetCategory.Material or EAssetCategory.Nascar) &&
+            !AssetCategory.IsOfCategory(EAssetCategory.Mesh))
         {
             Resolved |= EResolveCompute.Preview;
         }
@@ -383,8 +359,6 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
         (AssetCategory, AssetActions) = (category, actions);
 
-        _canResolveMeshPreview = category.IsOfCategory(EAssetCategory.Mesh) || (category.IsOfCategory(EAssetCategory.Materials) && dummy is UMaterialInterface) || dummy is UIRMesh;
-
         IconStyle = dummy switch
         {
             UGroomBindingAsset => (null, "GroomBindingAssetBrush"),
@@ -431,6 +405,17 @@ public class GameFileViewModel(GameFile asset) : ViewModel
                 if (preview != null)
                     PublishPreview(preview);
 
+                break;
+            }
+            case UStaticMesh or USkinnedAsset or UGeometryCollection or UHoudiniStaticMesh or UIRMesh or UMaterialInterface:
+            {
+                var pixels = SnooperViewModel.Instance.RenderMeshPreview(export);
+                if (pixels == null)
+                    break;
+
+                var image = BitmapSource.Create(MaxPreviewSize, MaxPreviewSize, 96, 96, PixelFormats.Pbgra32, null, pixels, MaxPreviewSize * 4);
+                image.Freeze();
+                PublishPreview(image, true);
                 break;
             }
             case UItemDefinitionBase itemDef:
@@ -638,7 +623,11 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         PublishPreview(image);
     }
 
-    private void PublishPreview(ImageSource image) => Application.Current.Dispatcher.InvokeAsync(() => PreviewImage = image, DispatcherPriority.Background);
+    private void PublishPreview(ImageSource image, bool rendered = false) => Application.Current.Dispatcher.InvokeAsync(() =>
+    {
+        IsRenderedPreview = rendered;
+        PreviewImage = image;
+    }, DispatcherPriority.Background);
 }
 
 [Flags]

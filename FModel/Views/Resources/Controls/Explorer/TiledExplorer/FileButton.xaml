@@ -20,8 +20,8 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" Height="128" Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}">
-            <Image x:Name="Preview" Stretch="Uniform" Source="{Binding DisplayPreviewImage}"
-                   controls:ImageAnimation.Frames="{Binding DisplayPreviewImage.(controls:ImageAnimation.Frames)}" />
+            <Image x:Name="Preview" Stretch="Uniform" Source="{Binding PreviewImage}"
+                   controls:ImageAnimation.Frames="{Binding PreviewImage.(controls:ImageAnimation.Frames)}" />
             <Path x:Name="FallbackIcon" Stretch="Uniform" IsHitTestVisible="False">
                 <Path.Style>
                     <Style TargetType="{x:Type Path}">
@@ -31,7 +31,7 @@
                             <DataTrigger Binding="{Binding Source, ElementName=Preview}" Value="{x:Null}">
                                 <Setter Property="Visibility" Value="Visible" />
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding MeshPreviewImage, Converter={x:Static converters:IsNullToBoolReversedConverter.Instance}}" Value="True">
+                            <DataTrigger Binding="{Binding IsRenderedPreview}" Value="True">
                                 <Setter Property="Visibility" Value="Visible" />
                                 <Setter Property="Width" Value="16" />
                                 <Setter Property="Height" Value="16" />

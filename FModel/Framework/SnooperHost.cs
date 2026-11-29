@@ -2,9 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using CUE4Parse.FileProvider;
-using CUE4Parse.FileProvider.Objects;
-using CUE4Parse.UE4.Assets.Exports.Texture;
+using CUE4Parse.UE4.Assets.Exports;
 using Editor;
 using FModel.Views.Resources.Controls;
 using OpenTK.Windowing.Desktop;
@@ -23,16 +21,17 @@ namespace FModel.Framework;
 /// dying: GLFW and the GL driver keep per-thread state there. So the thread Snooper is created on never dies until
 /// FModel itself closes, it just loops back to waiting for the next window to build.
 /// </summary>
-public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onStartupFailure) : IDisposable
+public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onStartupFailure, int previewResolution) : IDisposable
 {
     private readonly Lock _lock = new();
     private readonly AutoResetEvent _wanted = new(false);
     private readonly ManualResetEventSlim _ready = new();
     private readonly ConcurrentQueue<Action> _renderRequests = new();
-    private readonly MeshPreviewRenderer _meshPreviews = new();
+    private readonly MeshPreviewRenderer _meshPreviews = new(previewResolution);
 
     private volatile EditorWindow? _window;
     private volatile bool _openRequested;
+    private volatile bool _meshPreviewsUnavailable;
     private Exception? _failure;
     private Thread? _thread;
 
@@ -58,30 +57,36 @@ public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onSt
         return null;
     }
 
-    public Task<byte[]> RenderMeshPreviewAsync(IFileProvider provider, GameFile file, ETexturePlatform platform)
+    public byte[] RenderMeshPreview(UObject asset, float screenHeight)
     {
-        if (_meshPreviews.IsReady)
-            return _meshPreviews.RenderAsync(provider, file, platform);
-
-        var completion = new TaskCompletionSource<Task<byte[]>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        QueueGraphicsWork(() =>
+        if (!_meshPreviews.IsReady && !_meshPreviewsUnavailable)
         {
-            try
+            var initialized = new TaskCompletionSource();
+            QueueGraphicsWork(() =>
             {
-                _meshPreviews.Initialize(loadBindings: _window == null);
-                completion.SetResult(_meshPreviews.RenderAsync(provider, file, platform));
-            }
-            catch (Exception exception)
-            {
-                completion.SetException(exception);
-            }
-        });
+                try
+                {
+                    _meshPreviews.Initialize(loadBindings: _window == null);
+                }
+                catch (Exception exception)
+                {
+                    _meshPreviewsUnavailable = true;
+                    Log.Warning(exception, "Could not start the Snooper mesh preview context");
+                }
+                finally
+                {
+                    initialized.SetResult();
+                }
+            });
+            initialized.Task.Wait();
+        }
 
-        return completion.Task.Unwrap();
+        return _meshPreviewsUnavailable ? null : _meshPreviews.Render(asset, screenHeight);
     }
 
     public void CloseMeshPreviews()
     {
+        _meshPreviewsUnavailable = true;
         if (_thread is not null)
             QueueGraphicsWork(_meshPreviews.Dispose);
     }
