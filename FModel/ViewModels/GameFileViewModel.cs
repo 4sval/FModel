@@ -326,6 +326,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             UMaterialFunction => (EAssetCategory.MaterialFunction, EBulkType.None),
             UMaterialFunctionEditorOnlyData => (EAssetCategory.MaterialFunctionEditorData, EBulkType.None),
             UMaterialParameterCollection => (EAssetCategory.MaterialParameterCollection, EBulkType.None),
+            UPhysicalMaterial => (EAssetCategory.PhysicalMaterial, EBulkType.None),
 
             UAnimationAsset => (EAssetCategory.Animation, EBulkType.Animations),
             USkeleton => (EAssetCategory.Skeleton, EBulkType.Meshes),
@@ -341,7 +342,6 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             UCurveBase => (EAssetCategory.CurveBase, EBulkType.None),
             UPhysicsAsset => (EAssetCategory.PhysicsAsset, EBulkType.None),
             UObjectRedirector => (EAssetCategory.ObjectRedirector, EBulkType.None),
-            UPhysicalMaterial => (EAssetCategory.PhysicalMaterial, EBulkType.None),
 
             USoundAtomCue or UAtomSoundCue or UAkAudioEvent or USoundCue or UFMODEvent
                 or UAkAssetData or UAkAssetPlatformData => (EAssetCategory.AudioEvent, EBulkType.Audio),

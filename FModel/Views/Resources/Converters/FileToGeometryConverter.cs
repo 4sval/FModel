@@ -40,9 +40,10 @@ public class FileToGeometryConverter : IMultiValueConverter
 
             EAssetCategory.Material => ("MaterialIcon", "MaterialBrush"),
             EAssetCategory.MaterialEditorData => ("MaterialIcon", "MaterialEditorBrush"),
-            EAssetCategory.MaterialParameterCollection => ("MaterialParameterCollectionIcon", "MaterialBrush"),
-            EAssetCategory.MaterialFunction => ("MaterialFunctionIcon", "MaterialBrush"),
+            EAssetCategory.MaterialParameterCollection => ("MaterialParameterCollectionIcon", "MaterialParameterBrush"),
+            EAssetCategory.MaterialFunction => ("MaterialFunctionIcon", "MaterialFunctionBrush"),
             EAssetCategory.MaterialFunctionEditorData => ("MaterialFunctionIcon", "MaterialEditorBrush"),
+            EAssetCategory.PhysicalMaterial => ("PhysicalMaterialIcon", "NeutralBrush"),
 
             EAssetCategory.Animation => ("AnimationIconAlt", "AnimationBrush"),
             EAssetCategory.Skeleton => ("SkeletonIcon", "NeutralBrush"),
@@ -57,7 +58,6 @@ public class FileToGeometryConverter : IMultiValueConverter
             EAssetCategory.CurveBase => ("CurveIcon", "CurveBrush"),
             EAssetCategory.PhysicsAsset => ("PhysicsIcon", "NeutralBrush"),
             EAssetCategory.ObjectRedirector => ("RedirectorIcon", "ConfigBrush"),
-            EAssetCategory.PhysicalMaterial => ("MaterialIcon", "NeutralBrush"),
 
             EAssetCategory.Audio => ("AudioIconAlt", "AudioBrush"),
             EAssetCategory.SoundBank => ("AudioIconAlt", "SoundBankBrush"),
