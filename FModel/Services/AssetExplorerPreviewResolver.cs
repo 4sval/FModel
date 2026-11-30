@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -7,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using FModel.Extensions;
 using FModel.Settings;
@@ -26,6 +28,9 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
     private int _startedAssetResolutionVersion;
     private bool _resolvingAssets;
     private bool _closing;
+    private ConcurrentQueue<GameFileViewModel> _previews = new();
+    private GameFileViewModel _hoveredPreview;
+    private int _resolvingPreviews;
 
     public AssetExplorerPreviewResolver(ApplicationViewModel applicationView, ListBox grid, ListBox list, ListBox packages)
     {
@@ -42,6 +47,8 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
             view.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrollChanged));
         }
 
+        grid.MouseMove += OnMouseMove;
+        list.MouseMove += OnMouseMove;
         ScheduleAssetResolution();
     }
 
@@ -63,6 +70,8 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
             view.RemoveHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrollChanged));
         }
 
+        _views.Grid.MouseMove -= OnMouseMove;
+        _views.List.MouseMove -= OnMouseMove;
         SnooperViewModel.Instance.CloseMeshPreviews();
     }
 
@@ -119,12 +128,16 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
     {
         var version = _startedAssetResolutionVersion = _assetResolutionVersion;
         var explorer = Explorer;
-        var resolve = explorer.IsVisible && _settings.PreviewTexturesAssetExplorer ? EResolveCompute.All : EResolveCompute.Category;
+        var withPreviews = explorer.IsVisible && _settings.ExplorerPreviewMode is not EExplorerPreviewMode.None;
 
-        var visible = GetVisibleAssets(explorer, file => file.NeedsResolution(resolve))
-            .Select(file => (File: file, Resolve: resolve))
+        var previews = new ConcurrentQueue<GameFileViewModel>(withPreviews ? GetVisibleAssets(explorer, NeedsPreview) : []);
+        Volatile.Write(ref _previews, previews);
+        ResolvePreviews();
+
+        var visible = GetVisibleAssets(explorer, file => file.NeedsResolution(EResolveCompute.Category))
+            .Select(file => (File: file, Preview: withPreviews))
             .Concat(GetVisibleAssets(_views.Packages, file => file.NeedsResolution(EResolveCompute.Category))
-                .Select(file => (File: file, Resolve: EResolveCompute.Category)))
+                .Select(file => (File: file, Preview: false)))
             .DistinctBy(request => request.File)
             .ToArray();
         if (visible.Length == 0)
@@ -137,12 +150,17 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
         {
             try
             {
-                foreach (var (file, flags) in visible)
+                foreach (var (file, preview) in visible)
                 {
                     if (Volatile.Read(ref _assetResolutionVersion) != version)
                         break;
 
-                    file.Resolve(flags, provider);
+                    file.Resolve(EResolveCompute.Category, provider);
+                    if (!preview || !NeedsPreview(file))
+                        continue;
+
+                    previews.Enqueue(file);
+                    ResolvePreviews();
                 }
             }
             finally
@@ -175,9 +193,60 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
         }
     }
 
+    private bool NeedsPreview(GameFileViewModel file) => !file.NeedsResolution(EResolveCompute.Category) && file.NeedsResolution(EResolveCompute.Preview) &&
+        !(file.RendersPreview && _settings.ExplorerPreviewMode is EExplorerPreviewMode.MeshesOnHover);
+
+    private bool HasPreviews => !Volatile.Read(ref _previews).IsEmpty || Volatile.Read(ref _hoveredPreview) != null;
+
+    private void ResolvePreviews()
+    {
+        if (!HasPreviews || Interlocked.Exchange(ref _resolvingPreviews, 1) != 0)
+            return;
+
+        _ = Task.Run(() =>
+        {
+            var provider = _applicationView.CUE4Parse?.Provider;
+            do
+            {
+                while (!_closing && TakePreview() is { } file)
+                {
+                    file.Resolve(EResolveCompute.Preview, provider);
+                }
+
+                Volatile.Write(ref _resolvingPreviews, 0);
+            }
+            while (!_closing && HasPreviews && Interlocked.Exchange(ref _resolvingPreviews, 1) == 0);
+        });
+    }
+
+    private GameFileViewModel TakePreview()
+    {
+        if (Interlocked.Exchange(ref _hoveredPreview, null) is { } hovered && hovered.NeedsResolution(EResolveCompute.Preview))
+            return hovered;
+
+        while (Volatile.Read(ref _previews).TryDequeue(out var file))
+        {
+            if (file.NeedsResolution(EResolveCompute.Preview))
+                return file;
+        }
+
+        return null;
+    }
+
+    private void OnMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_settings.ExplorerPreviewMode is not EExplorerPreviewMode.MeshesOnHover || sender is not ListBox list || e.OriginalSource is not DependencyObject element ||
+            ItemsControl.ContainerFromElement(list, element) is not ListBoxItem { DataContext: GameFileViewModel { RendersPreview: true } file } ||
+            file.NeedsResolution(EResolveCompute.Category) || !file.NeedsResolution(EResolveCompute.Preview))
+            return;
+
+        Volatile.Write(ref _hoveredPreview, file);
+        ResolvePreviews();
+    }
+
     private void OnSettingsChanged(object sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(UserSettings.PreviewTexturesAssetExplorer))
+        if (e.PropertyName == nameof(UserSettings.ExplorerPreviewMode))
             ScheduleAssetResolution();
     }
 

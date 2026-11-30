@@ -199,3 +199,10 @@ public enum EExplorerViewMode
     Grid,
     List
 }
+
+public enum EExplorerPreviewMode
+{
+    None,
+    MeshesOnHover,
+    All
+}

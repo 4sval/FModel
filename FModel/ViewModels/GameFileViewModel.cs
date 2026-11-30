@@ -161,6 +161,8 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         private set => SetProperty(ref _isRenderedPreview, value);
     }
 
+    public bool RendersPreview => AssetCategory is EAssetCategory.Material or EAssetCategory.Nascar || AssetCategory.IsOfCategory(EAssetCategory.Mesh);
+
     private int _numTextures = 0;
     public int NumTextures
     {
@@ -235,8 +237,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         if ((resolve & EResolveCompute.Category) != 0)
             ResolveCategory((AbstractUePackage) pkg, pointer, export);
 
-        if (AssetCategory is not (EAssetCategory.Texture or EAssetCategory.AnimatedTexture or EAssetCategory.ItemDefinitionBase or EAssetCategory.Material or EAssetCategory.Nascar) &&
-            !AssetCategory.IsOfCategory(EAssetCategory.Mesh))
+        if (AssetCategory is not (EAssetCategory.Texture or EAssetCategory.AnimatedTexture or EAssetCategory.ItemDefinitionBase) && !RendersPreview)
         {
             Resolved |= EResolveCompute.Preview;
         }
