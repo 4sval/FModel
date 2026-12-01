@@ -52,13 +52,7 @@ public class ApplicationViewModel : ViewModel
     public bool IsAssetsExplorerVisible
     {
         get => _isAssetsExplorerVisible;
-        set
-        {
-            if (value && !UserSettings.Default.FeaturePreviewNewAssetExplorer)
-                return;
-
-            SetProperty(ref _isAssetsExplorerVisible, value);
-        }
+        set => SetProperty(ref _isAssetsExplorerVisible, value);
     }
 
     public event EventHandler AssetResolutionRequested;

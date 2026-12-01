@@ -34,7 +34,7 @@ public partial class MainWindow
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Find, (_, _) => OnOpenAvalonFinder()));
         CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack, (_, _) =>
         {
-            if (UserSettings.Default.FeaturePreviewNewAssetExplorer && !_applicationView.IsAssetsExplorerVisible)
+            if (!_applicationView.IsAssetsExplorerVisible)
             {
                 // back browsing the json view will reopen the assets explorer
                 _applicationView.IsAssetsExplorerVisible = true;
@@ -201,7 +201,7 @@ public partial class MainWindow
             OnExportHotkey("Save_Audio");
         else if (_applicationView.Status.IsReady && UserSettings.Default.ExportCode.IsTriggered(e.Key))
             OnExportHotkey("Save_Code");
-        else if (_applicationView.Status.IsReady && UserSettings.Default.FeaturePreviewNewAssetExplorer && UserSettings.Default.SwitchAssetExplorer.IsTriggered(e.Key))
+        else if (_applicationView.Status.IsReady && UserSettings.Default.SwitchAssetExplorer.IsTriggered(e.Key))
             _applicationView.IsAssetsExplorerVisible = !_applicationView.IsAssetsExplorerVisible;
         else if (UserSettings.Default.AssetAddTab.IsTriggered(e.Key))
             _applicationView.CUE4Parse.TabControl.AddTab();
@@ -293,15 +293,10 @@ public partial class MainWindow
 
     public void SelectAsset(GameFileViewModel asset)
     {
-        var useExplorer = UserSettings.Default.FeaturePreviewNewAssetExplorer;
+        _applicationView.SelectedLeftTabIndex = 1;
+        _applicationView.IsAssetsExplorerVisible = true;
 
-        _applicationView.SelectedLeftTabIndex = useExplorer ? 1 : 2;
-        if (useExplorer)
-        {
-            _applicationView.IsAssetsExplorerVisible = true;
-        }
-
-        var list = useExplorer ? UserSettings.Default.ExplorerViewMode == EExplorerViewMode.List ? AssetsListExplorer : AssetsExplorer : AssetsListName;
+        var list = UserSettings.Default.ExplorerViewMode == EExplorerViewMode.List ? AssetsListExplorer : AssetsExplorer;
         list.GetBindingExpression(ItemsControl.ItemsSourceProperty)?.UpdateTarget();
         list.UnselectAll();
         list.SelectedItem = asset;
@@ -368,11 +363,6 @@ public partial class MainWindow
                 SelectFolder(childFolder);
                 break;
         }
-    }
-
-    private void FeaturePreviewOnUnchecked(object sender, RoutedEventArgs e)
-    {
-        _applicationView.IsAssetsExplorerVisible = false;
     }
 
     private void OnExportHotkey(string trigger)
