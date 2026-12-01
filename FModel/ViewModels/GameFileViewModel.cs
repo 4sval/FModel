@@ -176,39 +176,54 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
     public bool NeedsResolution(EResolveCompute resolve) => (resolve & ~Resolved) != EResolveCompute.None;
 
-    public void Resolve(EResolveCompute resolve, IFileProvider provider)
+    public void Resolve(EResolveCompute resolve, IFileProvider provider) => ResolveCore(resolve, provider);
+
+    public Action ResolveCategory(IFileProvider provider, bool withPreview)
+    {
+        var export = ResolveCore(EResolveCompute.Category, provider);
+        return withPreview && export != null ? () => ResolveCore(EResolveCompute.Preview, provider, export) : null;
+    }
+
+    private Lazy<UObject> ResolveCore(EResolveCompute resolve, IFileProvider provider, Lazy<UObject> previewExport = null)
     {
         if (!NeedsResolution(resolve))
-            return;
+            return null;
 
         lock (LazyInitializer.EnsureInitialized(ref _resolveLock))
         {
             resolve &= ~Resolved;
             if (resolve is EResolveCompute.None)
-                return;
+                return null;
 
             try
             {
-                if (!Asset.IsUePackage || provider is null)
+                Lazy<UObject> export = null;
+                if (previewExport != null)
+                {
+                    ResolvePackagePreview(previewExport.Value);
+                }
+                else if (!Asset.IsUePackage || provider is null)
                 {
                     ResolveByExtension(resolve, provider);
                 }
                 else
                 {
-                    ResolveByPackage(resolve, provider);
+                    export = ResolveByPackage(resolve, provider);
                 }
 
                 Resolved |= resolve;
+                return export;
             }
             catch (Exception e)
             {
                 Resolved &= ~resolve;
                 Log.Error(e, "Failed to resolve asset {AssetName} ({Resolver})", Asset.Path, resolve.ToStringBitfield());
+                return null;
             }
         }
     }
 
-    private void ResolveByPackage(EResolveCompute resolve, IFileProvider provider)
+    private Lazy<UObject> ResolveByPackage(EResolveCompute resolve, IFileProvider provider)
     {
         if (Asset.Extension is "umap")
         {
@@ -216,7 +231,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             AssetActions = EBulkType.Worlds | EBulkType.Textures | EBulkType.Audio | EBulkType.Code;
             ResolvedAssetType = "World";
             Resolved |= EResolveCompute.Preview;
-            return;
+            return null;
         }
 
         if (Asset.NameWithoutExtension.EndsWith("_BuiltData"))
@@ -225,14 +240,14 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             AssetActions = EBulkType.Textures;
             ResolvedAssetType = "MapBuildDataRegistry";
             Resolved |= EResolveCompute.Preview;
-            return;
+            return null;
         }
 
         var pkg = provider.LoadPackage(Asset);
 
         var pointer = FindMainExport(pkg);
         if (pointer?.Object is not { } export)
-            return;
+            return null;
 
         if ((resolve & EResolveCompute.Category) != 0)
             ResolveCategory((AbstractUePackage) pkg, pointer, export);
@@ -240,11 +255,14 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         if (AssetCategory is not (EAssetCategory.Texture or EAssetCategory.AnimatedTexture or EAssetCategory.ItemDefinitionBase) && !RendersPreview)
         {
             Resolved |= EResolveCompute.Preview;
+            return null;
         }
-        else if ((resolve & EResolveCompute.Preview) != 0)
-        {
-            ResolvePackagePreview(export.Value);
-        }
+
+        if ((resolve & EResolveCompute.Preview) == 0)
+            return NeedsResolution(EResolveCompute.Preview) ? export : null;
+
+        ResolvePackagePreview(export.Value);
+        return null;
     }
 
     private void ResolveCategory(AbstractUePackage pkg, ResolvedObject pointer, Lazy<UObject> export)

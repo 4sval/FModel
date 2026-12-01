@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CUE4Parse.FileProvider;
 using FModel.Extensions;
 using FModel.Settings;
 using FModel.ViewModels;
@@ -27,15 +28,22 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
     private int _assetResolutionVersion;
     private int _startedAssetResolutionVersion;
     private bool _resolvingAssets;
-    private bool _closing;
-    private ConcurrentQueue<GameFileViewModel> _previews = new();
+    private volatile bool _closing;
+    private volatile PreviewQueue _previews = new();
+    private readonly ConcurrentDictionary<GameFileViewModel, byte> _activePreviews = new();
     private GameFileViewModel _hoveredPreview;
-    private int _resolvingPreviews;
+
+    // Snooper rendering would block texture previews on a shared queue
+    // therefore we need two separate queues for textures and rendered previews
+    private readonly PreviewWorkers _textureWorkers;
+    private readonly PreviewWorkers _renderWorkers;
 
     public AssetExplorerPreviewResolver(ApplicationViewModel applicationView, ListBox grid, ListBox list, ListBox packages)
     {
         _applicationView = applicationView;
         _views = (grid, list, packages);
+        _textureWorkers = new(this, rendered: false);
+        _renderWorkers = new(this, rendered: true);
 
         _resolutionTimer.Tick += OnResolutionTick;
         _settings.PropertyChanged += OnSettingsChanged;
@@ -97,7 +105,11 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
             ScheduleAssetResolution();
     }
 
-    private void OnAssetResolutionRequested(object sender, EventArgs e) => ScheduleAssetResolution();
+    private void OnAssetResolutionRequested(object sender, EventArgs e)
+    {
+        _previews = new();
+        ScheduleAssetResolution();
+    }
 
     private void ScheduleAssetResolution()
     {
@@ -129,21 +141,35 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
         var version = _startedAssetResolutionVersion = _assetResolutionVersion;
         var explorer = Explorer;
         var withPreviews = explorer.IsVisible && _settings.ExplorerPreviewMode is not EExplorerPreviewMode.None;
+        var provider = _applicationView.CUE4Parse?.Provider;
 
-        var previews = new ConcurrentQueue<GameFileViewModel>(withPreviews ? GetVisibleAssets(explorer, NeedsPreview) : []);
-        Volatile.Write(ref _previews, previews);
-        ResolvePreviews();
+        var previews = new PreviewQueue(provider);
+        var uncategorized = new List<(GameFileViewModel File, bool Preview)>();
+        foreach (var file in GetVisibleAssets(explorer, file => NeedsCategory(file) || (withPreviews && NeedsPreview(file))))
+        {
+            if (NeedsCategory(file))
+            {
+                uncategorized.Add((file, withPreviews));
+            }
+            else if (withPreviews && NeedsPreview(file))
+            {
+                GetPreviewWorkers(file).Enqueue(previews, file);
+            }
+        }
 
-        var visible = GetVisibleAssets(explorer, file => file.NeedsResolution(EResolveCompute.Category))
-            .Select(file => (File: file, Preview: withPreviews))
-            .Concat(GetVisibleAssets(_views.Packages, file => file.NeedsResolution(EResolveCompute.Category))
+        _previews = previews;
+        _textureWorkers.Start();
+        _renderWorkers.Start();
+
+        var visible = uncategorized
+            .Concat(GetVisibleAssets(_views.Packages, NeedsCategory)
                 .Select(file => (File: file, Preview: false)))
             .DistinctBy(request => request.File)
             .ToArray();
+
         if (visible.Length == 0)
             return;
 
-        var provider = _applicationView.CUE4Parse?.Provider;
         var dispatcher = explorer.Dispatcher;
         _resolvingAssets = true;
         _ = Task.Run(() =>
@@ -155,12 +181,11 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
                     if (Volatile.Read(ref _assetResolutionVersion) != version)
                         break;
 
-                    file.Resolve(EResolveCompute.Category, provider);
+                    var resolvePreview = file.ResolveCategory(provider, preview);
                     if (!preview || !NeedsPreview(file))
                         continue;
 
-                    previews.Enqueue(file);
-                    ResolvePreviews();
+                    GetPreviewWorkers(file).Enqueue(previews, file, resolvePreview);
                 }
             }
             finally
@@ -193,44 +218,102 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
         }
     }
 
-    private bool NeedsPreview(GameFileViewModel file) => !file.NeedsResolution(EResolveCompute.Category) && file.NeedsResolution(EResolveCompute.Preview) &&
-        !(file.RendersPreview && _settings.ExplorerPreviewMode is EExplorerPreviewMode.MeshesOnHover);
+    private static bool NeedsCategory(GameFileViewModel file) => file.NeedsResolution(EResolveCompute.Category);
 
-    private bool HasPreviews => !Volatile.Read(ref _previews).IsEmpty || Volatile.Read(ref _hoveredPreview) != null;
+    private bool NeedsPreview(GameFileViewModel file) => !NeedsCategory(file) && file.NeedsResolution(EResolveCompute.Preview) && !(file.RendersPreview && _settings.ExplorerPreviewMode is EExplorerPreviewMode.MeshesOnHover);
 
-    private void ResolvePreviews()
+    private PreviewWorkers GetPreviewWorkers(GameFileViewModel file) => file.RendersPreview ? _renderWorkers : _textureWorkers;
+
+    private void ProcessPreviews(bool rendered)
     {
-        if (!HasPreviews || Interlocked.Exchange(ref _resolvingPreviews, 1) != 0)
-            return;
-
-        _ = Task.Run(() =>
+        var provider = _applicationView.CUE4Parse?.Provider;
+        while (!_closing && TryTakePreview(rendered, provider, out var preview))
         {
-            var provider = _applicationView.CUE4Parse?.Provider;
-            do
-            {
-                while (!_closing && TakePreview() is { } file)
-                {
-                    file.Resolve(EResolveCompute.Preview, provider);
-                }
+            if (!_activePreviews.TryAdd(preview.File, 0))
+                continue;
 
-                Volatile.Write(ref _resolvingPreviews, 0);
+            try
+            {
+                preview.Resolve();
             }
-            while (!_closing && HasPreviews && Interlocked.Exchange(ref _resolvingPreviews, 1) == 0);
-        });
+            finally
+            {
+                _activePreviews.TryRemove(preview.File, out _);
+            }
+        }
     }
 
-    private GameFileViewModel TakePreview()
+    private bool TryTakePreview(bool rendered, IFileProvider provider, out PreviewRequest preview)
     {
-        if (Interlocked.Exchange(ref _hoveredPreview, null) is { } hovered && hovered.NeedsResolution(EResolveCompute.Preview))
-            return hovered;
-
-        while (Volatile.Read(ref _previews).TryDequeue(out var file))
+        if (rendered && Interlocked.Exchange(ref _hoveredPreview, null) is { } hovered && hovered.NeedsResolution(EResolveCompute.Preview))
         {
-            if (file.NeedsResolution(EResolveCompute.Preview))
-                return file;
+            preview = new PreviewRequest(hovered, () => hovered.Resolve(EResolveCompute.Preview, provider));
+            return true;
         }
 
-        return null;
+        return _previews.GetQueue(rendered).TryDequeue(out preview);
+    }
+
+    private readonly struct PreviewRequest(GameFileViewModel file, Action resolve)
+    {
+        public GameFileViewModel File { get; } = file;
+        public Action Resolve { get; } = resolve;
+    }
+
+    private sealed class PreviewQueue(IFileProvider provider = null)
+    {
+        private readonly ConcurrentQueue<PreviewRequest> _textures = new();
+        private readonly ConcurrentQueue<PreviewRequest> _rendered = new();
+
+        public ConcurrentQueue<PreviewRequest> GetQueue(bool rendered) => rendered ? _rendered : _textures;
+
+        public void Enqueue(bool rendered, GameFileViewModel file, Action resolve)
+        {
+            resolve ??= () => file.Resolve(EResolveCompute.Preview, provider);
+            GetQueue(rendered).Enqueue(new PreviewRequest(file, resolve));
+        }
+    }
+
+    private sealed class PreviewWorkers(AssetExplorerPreviewResolver resolver, bool rendered)
+    {
+        private int _active;
+
+        public void Enqueue(PreviewQueue previews, GameFileViewModel file, Action resolve = null)
+        {
+            previews.Enqueue(rendered, file, resolve);
+            if (ReferenceEquals(previews, resolver._previews))
+                Start();
+        }
+
+        public void Start()
+        {
+            var limit = rendered && resolver._settings.ExplorerPreviewMode is EExplorerPreviewMode.All ? 2 : 1;
+            while (!resolver._closing && HasWork())
+            {
+                var active = Volatile.Read(ref _active);
+                if (active >= limit)
+                    return;
+
+                if (Interlocked.CompareExchange(ref _active, active + 1, active) == active)
+                    _ = Task.Run(Run);
+            }
+
+            bool HasWork() => rendered && Volatile.Read(ref resolver._hoveredPreview) != null || !resolver._previews.GetQueue(rendered).IsEmpty;
+        }
+
+
+        private void Run()
+        {
+            try
+            {
+                resolver.ProcessPreviews(rendered);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _active);
+                Start();
+            }
+        }
     }
 
     private void OnMouseMove(object sender, MouseEventArgs e)
@@ -241,7 +324,7 @@ public sealed class AssetExplorerPreviewResolver : IDisposable
             return;
 
         Volatile.Write(ref _hoveredPreview, file);
-        ResolvePreviews();
+        _renderWorkers.Start();
     }
 
     private void OnSettingsChanged(object sender, PropertyChangedEventArgs e)
