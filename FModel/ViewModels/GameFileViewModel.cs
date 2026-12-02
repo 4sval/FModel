@@ -615,7 +615,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             case "cam" when GameVersion is EGame.GAME_RocoKingdomWorld:
                 AssetCategory = EAssetCategory.RocoKingdomWorld;
                 break;
-            case "ustbin" when GameVersion is EGame.GAME_DeltaForce:
+            case "ustbin" when GameVersion is EGame.GAME_DeltaForce or EGame.GAME_DeltaForceMobile:
                 AssetCategory = EAssetCategory.DeltaForce;
                 break;
             default:

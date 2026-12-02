@@ -960,7 +960,7 @@ public class CUE4ParseViewModel : ViewModel
 
                 break;
             }
-            case "ustbin" when Provider.Versions.Game is GAME_DeltaForce:
+            case "ustbin" when Provider.Versions.Game is GAME_DeltaForce or GAME_DeltaForceMobile:
             {
                 var archive = entry.CreateReader();
                 var ustbin = new FDeltaStringTable(archive);
