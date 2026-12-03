@@ -52,13 +52,14 @@ public class ApplicationViewModel : ViewModel
     public bool IsAssetsExplorerVisible
     {
         get => _isAssetsExplorerVisible;
-        set
-        {
-            if (value && !UserSettings.Default.FeaturePreviewNewAssetExplorer)
-                return;
+        set => SetProperty(ref _isAssetsExplorerVisible, value);
+    }
 
-            SetProperty(ref _isAssetsExplorerVisible, value);
-        }
+    public event EventHandler AssetResolutionRequested;
+    public void RefreshAssetResolution()
+    {
+        CUE4Parse.AssetsFolder.SelectedFolder?.ResolveCategoryFilter();
+        AssetResolutionRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private bool _isUpdateAvailable;

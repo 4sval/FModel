@@ -684,18 +684,11 @@ public sealed class UserSettings : ViewModel
         set => SetProperty(ref _saveHdrTexturesAsHdr, value);
     }
 
-    private bool _featurePreviewNewAssetExplorer = true;
-    public bool FeaturePreviewNewAssetExplorer
+    private EExplorerPreviewMode _explorerPreviewMode = EExplorerPreviewMode.All;
+    public EExplorerPreviewMode ExplorerPreviewMode
     {
-        get => _featurePreviewNewAssetExplorer;
-        set => SetProperty(ref _featurePreviewNewAssetExplorer, value);
-    }
-
-    private bool _previewTexturesAssetExplorer = true;
-    public bool PreviewTexturesAssetExplorer
-    {
-        get => _previewTexturesAssetExplorer;
-        set => SetProperty(ref _previewTexturesAssetExplorer, value);
+        get => _explorerPreviewMode;
+        set => SetProperty(ref _explorerPreviewMode, value);
     }
 
     private EExplorerViewMode _explorerViewMode = EExplorerViewMode.Grid;

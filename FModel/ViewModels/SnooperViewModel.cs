@@ -70,10 +70,14 @@ public class SnooperViewModel : ViewModel, IDisposable
         Bridge.Host = new FModelBridgeHost();
         Bridge.PendingRequestChanged += request => PendingRequest = request;
 
-        _host = new SnooperHost(() => new EditorWindow(htz, width, height, ApplicationService.ApplicationView.CUE4Parse.Provider, startVisible: false, closeHides: true), OnStartupFailure);
+        _host = new SnooperHost(() => new EditorWindow(htz, width, height, ApplicationService.ApplicationView.CUE4Parse.Provider, startVisible: false, closeHides: true), OnStartupFailure, GameFileViewModel.MaxPreviewSize);
         _sun = new SunActor();
         _environment = new EnvironmentActor();
     }
+
+    public byte[] RenderMeshPreview(UObject asset) => _host.RenderMeshPreview(asset, (float) SystemParameters.PrimaryScreenHeight);
+
+    public void CloseMeshPreviews() => _host.CloseMeshPreviews();
 
     public void Load(UObject obj, CancellationToken ct = default)
     {
@@ -88,6 +92,7 @@ public class SnooperViewModel : ViewModel, IDisposable
             UIRMesh ir => new MeshActor(ir),
             UHoudiniStaticMesh hsm => new MeshActor(hsm),
             USkinnedAsset sa => new MeshActor(sa),
+            USkeleton sk => new MeshActor(sk),
             UGeometryCollection gc => new MeshActor(gc),
             UAnimationAsset anim => new MeshActor(anim),
             UMaterialInterface mat => new MaterialActor(mat),

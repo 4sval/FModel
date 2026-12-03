@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Concurrent;
 using System.Threading;
+using System.Threading.Tasks;
+using CUE4Parse.UE4.Assets.Exports;
 using Editor;
 using FModel.Views.Resources.Controls;
 using OpenTK.Windowing.Desktop;
 using Serilog;
 using Serilog.Context;
+using Snooper.Rendering;
 
 namespace FModel.Framework;
 
@@ -17,13 +21,17 @@ namespace FModel.Framework;
 /// dying: GLFW and the GL driver keep per-thread state there. So the thread Snooper is created on never dies until
 /// FModel itself closes, it just loops back to waiting for the next window to build.
 /// </summary>
-public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onStartupFailure) : IDisposable
+public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onStartupFailure, int previewResolution) : IDisposable
 {
     private readonly Lock _lock = new();
-    private readonly SemaphoreSlim _wanted = new(0);
+    private readonly AutoResetEvent _wanted = new(false);
     private readonly ManualResetEventSlim _ready = new();
+    private readonly ConcurrentQueue<Action> _renderRequests = new();
+    private readonly MeshPreviewRenderer _meshPreviews = new(previewResolution);
 
     private volatile EditorWindow? _window;
+    private volatile bool _openRequested;
+    private volatile bool _meshPreviewsUnavailable;
     private Exception? _failure;
     private Thread? _thread;
 
@@ -36,7 +44,8 @@ public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onSt
 
             _thread ??= StartThread();
             _ready.Reset();
-            _wanted.Release();
+            _openRequested = true;
+            _wanted.Set();
             _ready.Wait();
 
             if (_window is { } window) return window;
@@ -46,6 +55,61 @@ public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onSt
 
         onStartupFailure(new InvalidOperationException("Snooper failed to start", failure));
         return null;
+    }
+
+    public byte[] RenderMeshPreview(UObject asset, float screenHeight)
+    {
+        if (!_meshPreviews.IsReady && !_meshPreviewsUnavailable)
+        {
+            var initialized = new TaskCompletionSource();
+            QueueGraphicsWork(() =>
+            {
+                try
+                {
+                    _meshPreviews.Initialize(loadBindings: _window == null);
+                }
+                catch (Exception exception)
+                {
+                    _meshPreviewsUnavailable = true;
+                    Log.Warning(exception, "Could not start the Snooper mesh preview context");
+                }
+                finally
+                {
+                    initialized.SetResult();
+                }
+            });
+            initialized.Task.Wait();
+        }
+
+        return _meshPreviewsUnavailable ? null : _meshPreviews.Render(asset, screenHeight);
+    }
+
+    public void CloseMeshPreviews()
+    {
+        _meshPreviewsUnavailable = true;
+        if (_thread is not null)
+            QueueGraphicsWork(_meshPreviews.Dispose);
+    }
+
+    private void QueueGraphicsWork(Action action)
+    {
+        lock (_lock)
+        {
+            _thread ??= StartThread();
+            _renderRequests.Enqueue(action);
+            if (_window is { } window)
+                window.Invoke(RunGraphicsWork);
+            else
+                _wanted.Set();
+        }
+    }
+
+    private void RunGraphicsWork()
+    {
+        if (_renderRequests.TryDequeue(out var action))
+            action();
+        if (!_renderRequests.IsEmpty && _window is { } window)
+            window.Invoke(RunGraphicsWork);
     }
 
     private Thread StartThread()
@@ -66,12 +130,22 @@ public sealed class SnooperHost(Func<EditorWindow> build, Action<Exception> onSt
 
         while (true)
         {
-            _wanted.Wait();
+            if (!_openRequested && _renderRequests.IsEmpty)
+                _wanted.WaitOne();
+
+            if (!_openRequested)
+            {
+                RunGraphicsWork();
+                continue;
+            }
+            _openRequested = false;
 
             try
             {
                 _failure = null;
                 _window = build();
+                if (!_renderRequests.IsEmpty)
+                    _window.Invoke(RunGraphicsWork);
             }
             catch (Exception e)
             {

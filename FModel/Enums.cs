@@ -142,6 +142,7 @@ public enum EAssetCategory : uint
         MaterialFunction = Materials + 3,
         MaterialFunctionEditorData = Materials + 4,
         MaterialParameterCollection = Materials + 5,
+        PhysicalMaterial = Materials + 6,
     Animation = AssetCategoryExtensions.CategoryBase + (5 << 16),
         Skeleton = Animation + 1,
         Rig = Animation + 2,
@@ -155,8 +156,7 @@ public enum EAssetCategory : uint
         CurveBase = Data + 2,
         PhysicsAsset = Data + 3,
         ObjectRedirector = Data + 4,
-        PhysicalMaterial = Data + 5,
-        ByteCode = Data + 6,
+        ByteCode = Data + 5,
     Media = AssetCategoryExtensions.CategoryBase + (8 << 16),
         Audio = Media + 1,
         Video = Media + 2,
@@ -198,4 +198,11 @@ public enum EExplorerViewMode
 {
     Grid,
     List
+}
+
+public enum EExplorerPreviewMode
+{
+    None,
+    MeshesOnHover,
+    All
 }

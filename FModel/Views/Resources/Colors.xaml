@@ -17,7 +17,9 @@
     <SolidColorBrush x:Key="CustomizableObjectBrush" Color="DarkRed" />
     <SolidColorBrush x:Key="NaniteDisplacedMeshBrush" Color="ForestGreen" />
 
-    <SolidColorBrush x:Key="MaterialBrush" Color="BurlyWood" />
+    <SolidColorBrush x:Key="MaterialBrush" Color="#40c040" />
+    <SolidColorBrush x:Key="MaterialFunctionBrush" Color="#659f9c"/>
+    <SolidColorBrush x:Key="MaterialParameterBrush" Color="#008000"/>
     <SolidColorBrush x:Key="MaterialEditorBrush" Color="Yellow" />
 
     <SolidColorBrush x:Key="RigBrush" Color="YellowGreen" />

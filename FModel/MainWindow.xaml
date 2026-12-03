@@ -75,12 +75,7 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <Menu Grid.Column="0">
+            <Menu>
                 <MenuItem Header="Directory">
                     <MenuItem Header="Selector" Command="{Binding MenuCommand}" CommandParameter="Directory_Selector">
                         <MenuItem.Icon>
@@ -234,18 +229,6 @@
                     </MenuItem>
                 </MenuItem>
             </Menu>
-
-            <Grid Grid.Column="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0" Text="Preview New Explorer System" VerticalAlignment="Center" />
-                <CheckBox Grid.Column="1" Margin="5 2 5 0" Unchecked="FeaturePreviewOnUnchecked" KeyboardNavigation.TabNavigation="None" KeyboardNavigation.ControlTabNavigation="None"
-                          IsChecked="{Binding FeaturePreviewNewAssetExplorer, Source={x:Static settings:UserSettings.Default}, Mode=TwoWay}"
-                          Style="{DynamicResource {x:Static adonisUi:Styles.ToggleSwitch}}"/>
-            </Grid>
         </Grid>
 
         <Grid x:Name="RootGrid" Grid.Row="2">
@@ -555,6 +538,59 @@
                                                   Stretch="Uniform"
                                                   Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
                                         </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ExplorerViewToggleButton}"
+                                                      Margin="5,0,0,0"
+                                                      ToolTip="No Thumbnails"
+                                                      IsChecked="{Binding ExplorerPreviewMode,
+                                                                  Source={x:Static local:Settings.UserSettings.Default},
+                                                                  Converter={x:Static converters:EnumToBoolConverter.Instance},
+                                                                  ConverterParameter={x:Static local:EExplorerPreviewMode.None},
+                                                                  Mode=TwoWay}">
+                                            <Path Data="{StaticResource AssetIcon}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  Stretch="Uniform"
+                                                  Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ExplorerViewToggleButton}"
+                                                      ToolTip="Mesh Thumbnails On Hover"
+                                                      IsChecked="{Binding ExplorerPreviewMode,
+                                                                  Source={x:Static local:Settings.UserSettings.Default},
+                                                                  Converter={x:Static converters:EnumToBoolConverter.Instance},
+                                                                  ConverterParameter={x:Static local:EExplorerPreviewMode.MeshesOnHover},
+                                                                  Mode=TwoWay}">
+                                            <Path Data="{StaticResource CursorIcon}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  Stretch="Uniform"
+                                                  Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ExplorerViewToggleButton}"
+                                                      ToolTip="All Thumbnails"
+                                                      IsChecked="{Binding ExplorerPreviewMode,
+                                                                  Source={x:Static local:Settings.UserSettings.Default},
+                                                                  Converter={x:Static converters:EnumToBoolConverter.Instance},
+                                                                  ConverterParameter={x:Static local:EExplorerPreviewMode.All},
+                                                                  Mode=TwoWay}">
+                                            <Path Data="{StaticResource TextureIconAlt}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  Stretch="Uniform"
+                                                  Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ExplorerViewToggleButton}"
+                                                      Margin="5,0,0,0"
+                                                      IsChecked="{Binding IsAssetsExplorerVisible, Converter={x:Static converters:InvertBooleanConverter.Instance}, Mode=TwoWay}">
+                                            <ToggleButton.ToolTip>
+                                                <ToolTip Content="{Binding SwitchAssetExplorer, Source={x:Static local:Settings.UserSettings.Default}}"
+                                                         ContentStringFormat="File Properties ({0})" />
+                                            </ToggleButton.ToolTip>
+                                            <Path Data="{StaticResource JsonIcon}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  Stretch="Uniform"
+                                                  Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
+                                        </ToggleButton>
                                     </StackPanel>
                                 </Grid>
 
@@ -608,78 +644,6 @@
                                     Style="{StaticResource GameFilesTabControl}"
                                     Visibility="{Binding IsAssetsExplorerVisible, Converter={x:Static converters:InvertBoolToVisibilityConverter.Instance}, ConverterParameter=Hidden}" />
                     </Grid>
-
-                    <Border Grid.Row="0"
-                            VerticalAlignment="Bottom"
-                            HorizontalAlignment="Right"
-                            Margin="12,12,20,12"
-                            Opacity="0.5"
-                            Visibility="{Binding FeaturePreviewNewAssetExplorer, Source={x:Static settings:UserSettings.Default}, Converter={StaticResource BoolToVisibilityConverter}}"
-                            Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
-                            CornerRadius="8"
-                            Padding="4"
-                            Effect="{DynamicResource ShadowEffect}">
-                        <Border.Triggers>
-                            <EventTrigger RoutedEvent="MouseEnter">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                         To="1"
-                                                         Duration="0:0:0.2" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <EventTrigger RoutedEvent="MouseLeave">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                         To="0.5"
-                                                         Duration="0:0:0.2" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                        </Border.Triggers>
-                        <StackPanel Orientation="Horizontal"
-                                    HorizontalAlignment="Center">
-                            <ToggleButton Width="32"
-                                          Height="32"
-                                          Cursor="Hand"
-                                          Margin="0,0,2,0"
-                                          IsChecked="{Binding IsAssetsExplorerVisible, Mode=TwoWay}"
-                                          Style="{StaticResource AssetsExplorerToggleButtonStyle}" />
-                            <ToggleButton Width="32"
-                                          Height="32"
-                                          Cursor="Hand"
-                                          Checked="OnPreviewTexturesToggled"
-                                          Focusable="False"
-                                          IsChecked="{Binding PreviewTexturesAssetExplorer, Source={x:Static settings:UserSettings.Default}, Mode=TwoWay}">
-                                <ToggleButton.Style>
-                                    <Style TargetType="ToggleButton"
-                                           BasedOn="{StaticResource ModernToggleButtonStyle}">
-                                        <Setter Property="ToolTip"
-                                                Value="Preview Textures (OFF)" />
-                                        <Style.Triggers>
-                                            <Trigger Property="IsChecked"
-                                                     Value="True">
-                                                <Setter Property="Background"
-                                                        Value="MediumPurple" />
-                                                <Setter Property="ToolTip"
-                                                        Value="Preview Textures (ON)" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ToggleButton.Style>
-                                <Viewbox Width="16"
-                                         Height="16">
-                                    <Canvas Width="24"
-                                            Height="24">
-                                        <Path Data="{StaticResource TextureIconAlt}"
-                                              Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                                    </Canvas>
-                                </Viewbox>
-                            </ToggleButton>
-                        </StackPanel>
-                    </Border>
 
                     <Expander Grid.Row="1" Margin="0 5 0 5" ExpandDirection="Down"
                               IsExpanded="{Binding IsLoggerExpanded, Source={x:Static settings:UserSettings.Default}}">
