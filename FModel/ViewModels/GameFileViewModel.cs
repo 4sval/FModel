@@ -283,7 +283,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
             UHoudiniAsset or UHoudiniStaticMesh => EAssetFamily.Houdini,
 
-            UPaperTileMap or UPaperTileLayer or UPaperTileSet or UPaperSprite or UPaperFlipbook => EAssetFamily.Paper2D,
+            UPaperTileMap or UPaperTileLayer or UPaperTileSet or UPaperSprite or UPaperFlipbook or UPaperSpriteAtlas => EAssetFamily.Paper2D,
 
             _ => EAssetFamily.None,
         };
@@ -313,7 +313,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
             UHoudiniAsset => (EAssetCategory.Data, EBulkType.None),
 
-            UTexture or UPaperSprite => (EAssetCategory.Texture, EBulkType.Textures),
+            UTexture or UPaperSprite or UPaperSpriteAtlas => (EAssetCategory.Texture, EBulkType.Textures),
             UPaperFlipbook => (EAssetCategory.AnimatedTexture, EBulkType.Textures),
 
             UMaterialInterface => (EAssetCategory.Material, EBulkType.None),
@@ -400,7 +400,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         var options = UserSettings.GetExportOptions();
         switch (export)
         {
-            case UTexture or UPaperSprite:
+            case UTexture or UPaperSprite or UPaperSpriteAtlas:
             {
                 if (export is UTexture2DArray textureArray && textureArray.GetFirstMip() is { SizeZ: > 1 } firstMip)
                     NumTextures = firstMip.SizeZ;
@@ -408,7 +408,10 @@ public class GameFileViewModel(GameFile asset) : ViewModel
                 var img = export switch
                 {
                     UTexture texture => texture.Decode(MaxPreviewSize, options),
+                    // TODO: PaperSprite preview resolve is really slow, UPaperSpriteAtlas needs to be cached so it doesn't have to decode source texture for each individual sprite
+                    // This should probably be done separately for export session and FModel preview so we don't keep them in memory forever
                     UPaperSprite sprite => sprite.Decode(options),
+                    UPaperSpriteAtlas atlas => atlas.GetTextures().Select(texture => texture.Decode(MaxPreviewSize, options)).FirstOrDefault(image => image != null),
                     _ => null
                 };
                 if (img != null)
