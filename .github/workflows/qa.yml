@@ -22,7 +22,23 @@ jobs:
       - name: .NET Restore
         run: dotnet restore "./FModel/FModel.slnx" -r win-x64
 
+      - name: Identify native sources
+        id: natives
+        run: |
+          $tree = git -C CUE4Parse rev-parse --verify HEAD:CUE4Parse-Natives
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify CUE4Parse-Natives sources' }
+          "tree=$tree" >> $env:GITHUB_OUTPUT
+
+      - name: Cache CUE4Parse-Natives
+        id: native-cache
+        uses: actions/cache@v5
+        with:
+          path: CUE4Parse/CUE4Parse-Natives/bin/Release/CUE4Parse-Natives.dll
+          key: cue4parse-natives-win-x64-release-v1-${{ steps.natives.outputs.tree }}
+
       - name: .NET Publish
+        env:
+          CUE4PARSE_SKIP_NATIVE: ${{ steps.native-cache.outputs.cache-hit == 'true' }}
         run: dotnet publish "./FModel/FModel.csproj" -c Release --no-restore --no-self-contained -r win-x64 -f net10.0-windows -o "./FModel/bin/Publish/" -p:PublishReadyToRun=false -p:PublishSingleFile=true -p:DebugType=None -p:GenerateDocumentationFile=false -p:DebugSymbols=false
 
       - name: ZIP File
