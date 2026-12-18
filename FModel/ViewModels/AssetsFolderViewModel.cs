@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
@@ -413,68 +412,36 @@ public class AssetsFolderViewModel : ViewModel
             var treeItems = new RangeObservableCollection<TreeItem>();
             treeItems.SetSuppressionState(true);
 
-            static TreeItem FindByHeaderOrNull(IReadOnlyList<TreeItem> list, string header)
-            {
-                for (var i = 0; i < list.Count; i++)
-                {
-                    if (list[i].Header == header)
-                        return list[i];
-                }
+            var folders = new Dictionary<(TreeItem Parent, string Header), TreeItem>();
 
-                return null;
+            TreeItem GetFolder(TreeItem parent, string header, GameFile entry)
+            {
+                if (folders.TryGetValue((parent, header), out var folder))
+                    return folder;
+
+                var path = parent == null ? header : $"{parent.PathAtThisPoint}/{header}";
+                folder = new TreeItem(header, entry, path) { Parent = parent };
+                folder.Folders.SetSuppressionState(true);
+                folder.AssetsList.Assets.SetSuppressionState(true);
+
+                var siblings = parent?.Folders ?? treeItems;
+                siblings.Add(folder);
+                folders.Add((parent, header), folder);
+                return folder;
             }
 
             foreach (var entry in entries)
             {
-                TreeItem lastNode = null;
-                TreeItem parentItem = null;
+                var parts = entry.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-                var folders = entry.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                var builder = new StringBuilder(64);
-                var parentNode = treeItems;
-
-                if (folders.Length <= 1)
+                TreeItem parent = null;
+                for (var i = 0; i < parts.Length - 1; i++)
                 {
-                    var rootNode = FindByHeaderOrNull(treeItems, "Content");
-                    if (rootNode == null)
-                    {
-                        rootNode = new TreeItem("Content", entry, "Content")
-                        {
-                            Parent = null
-                        };
-
-                        rootNode.Folders.SetSuppressionState(true);
-                        rootNode.AssetsList.Assets.SetSuppressionState(true);
-                        treeItems.Add(rootNode);
-                    }
-
-                    rootNode.AssetsList.Add(entry);
-                    continue;
+                    parent = GetFolder(parent, parts[i], entry);
                 }
 
-                for (var i = 0; i < folders.Length - 1; i++)
-                {
-                    var folder = folders[i];
-                    builder.Append(folder).Append('/');
-                    lastNode = FindByHeaderOrNull(parentNode, folder);
-
-                    if (lastNode == null)
-                    {
-                        var nodePath = builder.ToString();
-                        lastNode = new TreeItem(folder, entry, nodePath[..^1])
-                        {
-                            Parent = parentItem
-                        };
-                        lastNode.Folders.SetSuppressionState(true);
-                        lastNode.AssetsList.Assets.SetSuppressionState(true);
-                        parentNode.Add(lastNode);
-                    }
-
-                    parentItem = lastNode;
-                    parentNode = lastNode.Folders;
-                }
-
-                lastNode?.AssetsList.Add(entry);
+                parent ??= GetFolder(null, "Content", entry);
+                parent.AssetsList.Add(entry);
             }
 
             SortEntries(treeItems);
