@@ -254,13 +254,18 @@ public class CUE4ParseViewModel : ViewModel
                             RegisterFortniteLiveArchives(p, manifest, cancellationToken);
 
                             var manifests = _apiEndpointView.DillyApi.GetManifests(cancellationToken);
-                            var downloadUrl = manifests.First(x => x.AppName == "Fortnite_Studio").DownloadUrl;
-
-                            var manifestBytes = _chunkClient.GetByteArrayAsync(downloadUrl, cancellationToken).GetAwaiter().GetResult();
-
-                            var uefnManifest = FBuildPatchAppManifest.Deserialize(manifestBytes, manifestOptions);
-
-                            RegisterFortniteLiveArchives(p, uefnManifest, cancellationToken);
+                            var downloadUrl = manifests?.FirstOrDefault(x => x.AppName == "Fortnite_Studio")?.DownloadUrl;
+                            if (string.IsNullOrWhiteSpace(downloadUrl))
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                Log.Warning("The UEFN manifest is unavailable. Only the Fortnite game archives will be loaded.");
+                            }
+                            else
+                            {
+                                var manifestBytes = _chunkClient.GetByteArrayAsync(downloadUrl, cancellationToken).GetAwaiter().GetResult();
+                                var uefnManifest = FBuildPatchAppManifest.Deserialize(manifestBytes, manifestOptions);
+                                RegisterFortniteLiveArchives(p, uefnManifest, cancellationToken);
+                            }
 
                             var elapsedTime = Stopwatch.GetElapsedTime(startTs);
                             FLogger.Append(ELog.Information, () =>

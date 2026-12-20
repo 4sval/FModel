@@ -172,6 +172,7 @@ public class GameSelectorViewModel : ViewModel
             {
                 4 => (EGame) Math.Min((uint)(GameUtils.GameUe4Base + (info.FileMinorPart << 16)), (uint) EGame.GAME_UE4_LATEST),
                 5 => (EGame) Math.Min((uint)(GameUtils.GameUe5Base + (info.FileMinorPart << 16)), (uint) EGame.GAME_UE5_LATEST),
+                6 => (EGame) Math.Min((uint)(GameUtils.GameUe6Base + (info.FileMinorPart << 16)), (uint) EGame.GAME_UE6_LATEST),
                 _ => throw new InvalidOperationException($"Unsupported UE major version {info.FileMajorPart} detected from {exePath}")
             };
             return true;
