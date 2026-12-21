@@ -1,3 +1,4 @@
+using FModel.Views.Resources.Controls.Explorer;
 using System;
 using System.Collections;
 using System.ComponentModel;
@@ -29,7 +30,7 @@ public partial class MainWindow
     public static MainWindow Instance => (MainWindow) Application.Current.MainWindow;
     private ThreadWorkerViewModel _threadWorkerView => ApplicationService.ThreadWorkerView;
     private ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
-    private DiscordHandler _discordHandler => DiscordService.DiscordHandler;
+    private DiscordService _discordService => DiscordService.Instance;
     private readonly AssetExplorerPreviewResolver _previewResolver;
 
     public MainWindow()
@@ -126,14 +127,14 @@ public partial class MainWindow
         }
 
         _previewResolver.Dispose();
-        _discordHandler.Dispose();
+        _discordService.Dispose();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         var newOrUpdated = UserSettings.Default.ShowChangelog;
 #if !DEBUG
-        ApplicationService.ApiEndpointView.FModelApi.CheckForUpdates(true);
+        UpdateService.CheckForUpdates();
 #endif
 
         switch (UserSettings.Default.AesReload)
@@ -167,7 +168,7 @@ public partial class MainWindow
             Task.Run(() =>
             {
                 if (UserSettings.Default.DiscordRpc == EDiscordRpc.Always)
-                    _discordHandler.Initialize(_applicationView.GameDisplayName);
+                    _discordService.Initialize(_applicationView.GameDisplayName);
             }),
             UserSettings.Default.DecompileLua ? ApplicationViewModel.InitUnluac() : Task.CompletedTask
         ).ConfigureAwait(false);

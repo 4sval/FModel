@@ -1,8 +1,9 @@
+using System.Windows;
+using FModel.Integrations;
+using FModel.Services;
 using FModel.ViewModels;
 using FModel.Views.Resources.Controls;
-using Ookii.Dialogs.Wpf;
 using Serilog;
-using System.Windows;
 using MessageBox = AdonisUI.Controls.MessageBox;
 using MessageBoxButtons = AdonisUI.Controls.MessageBoxButtons;
 using MessageBoxImage = AdonisUI.Controls.MessageBoxImage;
@@ -30,23 +31,19 @@ public partial class DirectorySelector
 
     private void OnBrowseDirectories(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not GameSelectorViewModel gameLauncherViewModel)
+        if (DataContext is not GameSelectorViewModel selector)
             return;
 
-        var folderBrowser = new VistaFolderBrowserDialog {ShowNewFolderButton = false};
-        if (folderBrowser.ShowDialog() == true)
-        {
-            gameLauncherViewModel.AddUndetectedDir(folderBrowser.SelectedPath);
-        }
-    }
+        var path = GamePathDialog.Browse(this);
+        if (path == null) return;
 
-    private void OnBrowseManualDirectories(object sender, RoutedEventArgs e)
-    {
-        var folderBrowser = new VistaFolderBrowserDialog {ShowNewFolderButton = false};
-        if (folderBrowser.ShowDialog() == true)
+        if (sender == BrowseManualDirectoryButton)
         {
-            HelloGameMyNameIsDirectory.Text = folderBrowser.SelectedPath;
-            HelloMyNameIsGame.Text = Helper.GetGameName(folderBrowser.SelectedPath);
+            AddManualGame(path);
+        }
+        else
+        {
+            selector.AddUndetectedDir(path);
         }
     }
 
@@ -104,7 +101,7 @@ public partial class DirectorySelector
     public void AddManualGame(string directory)
     {
         ManualGameExpander.IsExpanded = true;
-        HelloMyNameIsGame.Text = Helper.GetGameName(directory);
+        HelloMyNameIsGame.Text = GameDiscoveryService.GetGameName(directory);
         HelloGameMyNameIsDirectory.Text = directory;
     }
 }

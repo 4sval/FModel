@@ -5,14 +5,14 @@ using System.Windows;
 using System.Windows.Input;
 using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.Assets.Exports.Material;
+using CUE4Parse.UE4.Lua.unluac;
 using CUE4Parse.UE4.Versions;
 using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Writers.UEFormat.Enums;
-using CUE4Parse.UE4.Lua.unluac;
+using FModel.Api.Models;
 using FModel.Extensions.Themes;
 using FModel.Framework;
 using FModel.ViewModels;
-using FModel.ViewModels.ApiEndpoints.Models;
 using Newtonsoft.Json;
 
 namespace FModel.Settings;
@@ -351,8 +351,8 @@ public sealed class UserSettings : ViewModel
     /// <summary>
     /// TO DELETEEEEEEEEEEEEE
     /// </summary>
-    private IDictionary<string, GameSelectorViewModel.DetectedGame> _manualGames = new Dictionary<string, GameSelectorViewModel.DetectedGame>();
-    public IDictionary<string, GameSelectorViewModel.DetectedGame> ManualGames
+    private IDictionary<string, DetectedGame> _manualGames = new Dictionary<string, DetectedGame>();
+    public IDictionary<string, DetectedGame> ManualGames
     {
         get => _manualGames;
         set => SetProperty(ref _manualGames, value);

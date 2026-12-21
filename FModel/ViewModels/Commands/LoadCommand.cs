@@ -32,7 +32,7 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
 
     private ThreadWorkerViewModel _threadWorkerView => ApplicationService.ThreadWorkerView;
     private ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
-    private DiscordHandler _discordHandler => DiscordService.DiscordHandler;
+    private DiscordService _discordService => DiscordService.Instance;
 
     public LoadCommand(LoadingModesViewModel contextViewModel) : base(contextViewModel) { }
 
@@ -99,7 +99,7 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
                 default: throw new ArgumentOutOfRangeException();
             }
 
-            _discordHandler.UpdatePresence(_applicationView.CUE4Parse);
+            _discordService.UpdatePresence(_applicationView.CUE4Parse);
         }).ConfigureAwait(false);
 
         // These enrich later package reads but are not required to display the archive contents.

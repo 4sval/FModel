@@ -5,11 +5,10 @@ using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Objects.GameplayTags;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Versions;
+using FModel.Api.Models;
 using FModel.Extensions;
-using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
-using FModel.ViewModels.ApiEndpoints.Models;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 
@@ -27,7 +26,7 @@ public class BaseCommunity : BaseIcon
     {
         Margin = 0;
         _lowerDrawn = false;
-        _design = ApplicationService.ApiEndpointView.FModelApi.GetDesign(designName);
+        _design = ApplicationService.Api.FModelApi.GetDesign(designName);
     }
 
     public override void ParseForInfo()

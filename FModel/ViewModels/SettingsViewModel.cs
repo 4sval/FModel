@@ -1,24 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using CUE4Parse.MappingsProvider.Usmap;
+using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.Serialization;
 using CUE4Parse.UE4.Versions;
 using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Writers.UEFormat.Enums;
-using CUE4Parse.UE4.Assets.Exports.Material;
 using FModel.Extensions.Themes;
 using FModel.Framework;
+using FModel.Integrations;
 using FModel.Services;
 using FModel.Settings;
+using FModel.Views.Resources.Controls;
+using Serilog;
 
 namespace FModel.ViewModels;
 
 public class SettingsViewModel : ViewModel
 {
-    private readonly DiscordHandler _discordHandler = DiscordService.DiscordHandler;
+    private readonly DiscordService _discordService = DiscordService.Instance;
 
     private bool _useCustomOutputFolders;
     public bool UseCustomOutputFolders
@@ -82,7 +87,7 @@ public class SettingsViewModel : ViewModel
     public bool IsGeneratingMapping
     {
         get => _isGeneratingMapping;
-        set => SetProperty(ref _isGeneratingMapping, value);
+        private set => SetProperty(ref _isGeneratingMapping, value);
     }
 
     private ELanguage _selectedAssetLanguage;
@@ -164,6 +169,63 @@ public class SettingsViewModel : ViewModel
 
     }
 
+    public async Task GenerateMappingAsync(CUE4ParseViewModel cue4Parse, Func<string, string> browseGameBinary)
+    {
+        if (IsGeneratingMapping || !CanGenerateMapping || MappingEndpoint?.Overwrite != true)
+            return;
+
+        var directory = UserSettings.Default.CurrentDir;
+        var archiveDirectory = directory.GameDirectory;
+        var mappingsDirectory = UserSettings.Default.MappingsDirectory;
+        var game = directory.UeVersion;
+        var compression = SelectedMappingCompression;
+        IsGeneratingMapping = true;
+
+        try
+        {
+            var gameDisplayName = cue4Parse.Provider.GameDisplayName;
+            if (AndroidPackage.IsPackage(archiveDirectory) && (string.IsNullOrWhiteSpace(gameDisplayName) || gameDisplayName == "Unknown"))
+                gameDisplayName = directory.GameName;
+
+            Task<string> GenerateAsync(string sourcePath) => Task.Run(() => MappingService.Generate(sourcePath, mappingsDirectory, game, compression, gameDisplayName));
+
+            var path = await GenerateAsync(archiveDirectory);
+            if (path == null)
+            {
+                var binary = browseGameBinary(archiveDirectory);
+                if (binary == null)
+                    return;
+
+                path = await GenerateAsync(binary);
+                if (path == null)
+                    return;
+            }
+
+            if (ReferenceEquals(directory, UserSettings.Default.CurrentDir))
+                cue4Parse.ApplyMappingFile(path);
+
+            var mappingType = compression == EUsmapCompressionMethod.None ? "mapping" : $"{compression} mapping";
+            FLogger.Append(ELog.Information, () =>
+            {
+                FLogger.Text($"Generated {mappingType} ", Constants.WHITE);
+                FLogger.Link(Path.GetFileName(path), path, true);
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to generate a static mapping for {ArchiveDirectory}", archiveDirectory);
+            FLogger.Append(ELog.Error, () =>
+            {
+                FLogger.Text("Failed to generate mapping. See: ", Constants.WHITE);
+                FLogger.Link("→ link ←", Constants.MAPPING_ISSUE_LINK, true);
+            });
+        }
+        finally
+        {
+            IsGeneratingMapping = false;
+        }
+    }
+
     public void Initialize()
     {
         _gameSnapshot = UserSettings.Default.GameDirectory;
@@ -233,7 +295,7 @@ public class SettingsViewModel : ViewModel
         Options.SaveAsUserDefaults();
 
         if (SelectedDiscordRpc == EDiscordRpc.Never)
-            _discordHandler.Shutdown();
+            _discordService.Shutdown();
 
         return restart;
     }

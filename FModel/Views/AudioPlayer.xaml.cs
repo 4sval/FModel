@@ -31,7 +31,7 @@ public partial class AudioPlayer
     {
         _applicationView.AudioPlayer.Stop();
         _applicationView.AudioPlayer.Dispose();
-        DiscordService.DiscordHandler.UpdateToSavedPresence();
+        DiscordService.Instance.UpdateToSavedPresence();
     }
 
     private void OnDeviceSwap(object sender, SelectionChangedEventArgs e)

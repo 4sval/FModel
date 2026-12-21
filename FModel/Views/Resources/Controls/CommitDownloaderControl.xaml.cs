@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
-using FModel.ViewModels.ApiEndpoints.Models;
+using FModel.Api.Models;
+using FModel.Services;
 
 namespace FModel.Views.Resources.Controls;
 
@@ -22,7 +23,7 @@ public partial class CommitDownloaderControl : UserControl
 
     private void OnDownload(object sender, RoutedEventArgs e)
     {
-        Commit.Download();
+        UpdateService.Download(Commit);
     }
 }
 

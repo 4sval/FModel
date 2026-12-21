@@ -7,13 +7,12 @@ using Serilog;
 
 namespace FModel.Services
 {
-    public sealed class DiscordService
+    public sealed class DiscordService : IDisposable
     {
-        public static DiscordHandler DiscordHandler { get; } = new();
-    }
+        public static DiscordService Instance { get; } = new();
 
-    public class DiscordHandler
-    {
+        private DiscordService() { }
+
         private const string _APP_ID = "684489366189768767";
 
         private RichPresence _currentPresence;

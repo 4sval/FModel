@@ -1,10 +1,9 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
+using CUE4Parse.MappingsProvider;
+using FModel.Integrations;
 using FModel.Services;
 using FModel.ViewModels;
 
@@ -12,16 +11,17 @@ namespace FModel.Views.Resources.Controls;
 
 public partial class DropOverlay : UserControl
 {
-    enum DragStatus
+    private enum DragStatus
     {
         None,
-        File,
+        Mapping,
         Folder,
+        Package,
     }
 
     private ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
-    private DragStatus _dragStatus = DragStatus.None;
-    private string _path = null;
+    private DragStatus _dragStatus;
+    private string _path;
 
     public DropOverlay()
     {
@@ -29,7 +29,6 @@ public partial class DropOverlay : UserControl
         Loaded += OnLoaded;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ResetState()
     {
         _dragStatus = DragStatus.None;
@@ -51,27 +50,30 @@ public partial class DropOverlay : UserControl
     private void OnPreviewDragEnter(object sender, DragEventArgs e)
     {
         GetValidTarget(sender, e);
-        if (_dragStatus is DragStatus.None)
-        {
-            e.Effects = DragDropEffects.None;
-        }
-        else
-        {
-            Visibility = Visibility.Visible;
-            e.Effects = DragDropEffects.Copy;
-
-            if (_dragStatus is DragStatus.Folder)
-            {
-                TitleText.Text = "Drop folder to add new game";
-                DescriptionText.Text = "Folder will be added to the directory selector";
-            }
-            else if (_dragStatus is DragStatus.File)
-            {
-                TitleText.Text = "Drop usmap/jmap to import";
-                DescriptionText.Text = "Mapping file will be applied immediately";
-            }
-        }
         e.Handled = true;
+
+        switch (_dragStatus)
+        {
+            case DragStatus.Folder:
+                TitleText.Text = "Drop folder to add a game";
+                DescriptionText.Text = "The folder will be added to the directory selector";
+                break;
+            case DragStatus.Package:
+                TitleText.Text = "Drop APK or XAPK to add a game";
+                DescriptionText.Text = "The Android package will be added to the directory selector";
+                break;
+            case DragStatus.Mapping:
+                TitleText.Text = "Drop mapping to import";
+                DescriptionText.Text = "The mapping will be applied immediately";
+                break;
+            default:
+                Visibility = Visibility.Collapsed;
+                e.Effects = DragDropEffects.None;
+                return;
+        }
+
+        Visibility = Visibility.Visible;
+        e.Effects = DragDropEffects.Copy;
     }
 
     private void OnPreviewDragOver(object sender, DragEventArgs e)
@@ -93,9 +95,11 @@ public partial class DropOverlay : UserControl
         switch (_dragStatus)
         {
             case DragStatus.Folder:
-                await Dispatcher.InvokeAsync(() => _applicationView.AddGameDirectory(_path));
+            case DragStatus.Package:
+                var path = _path;
+                await Dispatcher.InvokeAsync(() => _applicationView.AddGameDirectory(path));
                 break;
-            case DragStatus.File:
+            case DragStatus.Mapping:
                 try
                 {
                     _applicationView.CUE4Parse.ApplyMappingFile(_path);
@@ -109,57 +113,48 @@ public partial class DropOverlay : UserControl
                     });
                 }
                 break;
-            default:
-                break;
         }
         ResetState();
     }
 
     private void GetValidTarget(object sender, DragEventArgs e)
     {
+        ResetState();
         if (!_applicationView.Status.IsReady || !e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetData(DataFormats.FileDrop) is not string[] files)
             return;
 
-        bool directorySelectorIsVisible = _applicationView.Status.Kind is EStatusKind.Configuring;
+        var directorySelectorIsVisible = _applicationView.Status.Kind is EStatusKind.Configuring;
         if (!directorySelectorIsVisible && (Helper.IsWindowOpen<DictionaryEditor>() || Helper.IsWindowOpen<EndpointEditor>()))
         {
             _applicationView.Status.SetStatus(EStatusKind.Configuring);
-            ResetState();
             return;
         }
 
-        switch (sender)
+        var allowMappings = !directorySelectorIsVisible && sender is MainWindow or SettingsView;
+        if (!allowMappings && sender is not DirectorySelector)
+            return;
+
+        foreach (var path in files)
         {
-            case MainWindow or SettingsView when !directorySelectorIsVisible:
-                foreach (var path in files)
-                {
-                    if (Directory.Exists(path))
-                    {
-                        _path = path;
-                        _dragStatus = DragStatus.Folder;
-                        return;
-                    }
-                    else if (File.Exists(path) && path.EndsWith(".usmap", StringComparison.OrdinalIgnoreCase) ||
-                             path.EndsWith(".jmap", StringComparison.OrdinalIgnoreCase) ||
-                             path.EndsWith(".jmap.gz", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _path = path;
-                        _dragStatus = DragStatus.File;
-                        return;
-                    }
-                }
-                break;
-            case DirectorySelector:
-                if (files.FirstOrDefault(f => Directory.Exists(f)) is { } folder)
-                {
-                    _path = folder;
-                    _dragStatus = DragStatus.Folder;
-                    return;
-                }
-                break;
-            default:
-                break;
+            var status = GetDragStatus(path, allowMappings);
+            if (status == DragStatus.None)
+                continue;
+
+            _dragStatus = status;
+            _path = path;
+            return;
         }
-        ResetState();
+    }
+
+    private static DragStatus GetDragStatus(string path, bool allowMappings)
+    {
+        if (Directory.Exists(path))
+            return DragStatus.Folder;
+        if (AndroidPackage.IsPackage(path))
+            return DragStatus.Package;
+        if (allowMappings && MappingFile.IsSupported(path) && File.Exists(path))
+            return DragStatus.Mapping;
+
+        return DragStatus.None;
     }
 }

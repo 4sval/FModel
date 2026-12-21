@@ -160,7 +160,7 @@ public class AudioFile : ViewModel
 
 public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
 {
-    private DiscordHandler _discordHandler => DiscordService.DiscordHandler;
+    private DiscordService _discordService => DiscordService.Instance;
     private static IWaveSource _waveSource;
     private static ISoundOut _soundOut;
     private Timer _sourceTimer;
@@ -448,7 +448,7 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
     public void Play()
     {
         if (_soundOut == null || IsPlaying) return;
-        _discordHandler.UpdateButDontSavePresence(null, $"Audio Player: {PlayedFile.FileName} ({PlayedFile.Duration:g})");
+        _discordService.UpdateButDontSavePresence(null, $"Audio Player: {PlayedFile.FileName} ({PlayedFile.Duration:g})");
         _soundOut.Play();
     }
 

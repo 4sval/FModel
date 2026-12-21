@@ -1,14 +1,15 @@
 using System.Text;
 using System.Threading.Tasks;
+using FModel.Api;
+using FModel.Api.Models;
 using FModel.Framework;
 using FModel.Services;
-using FModel.ViewModels.ApiEndpoints.Models;
 
 namespace FModel.ViewModels;
 
 public class AboutViewModel : ViewModel
 {
-    private ApiEndpointViewModel _apiEndpointView => ApplicationService.ApiEndpointView;
+    private ApiClient _api => ApplicationService.Api;
 
     private string _descriptionLabel;
     public string DescriptionLabel
@@ -57,7 +58,7 @@ public class AboutViewModel : ViewModel
             }),
             Task.Run(() =>
             {
-                var donators = _apiEndpointView.FModelApi.GetDonators();
+                var donators = _api.FModelApi.GetDonators();
                 if (donators == null) return;
 
                 var sb = new StringBuilder();

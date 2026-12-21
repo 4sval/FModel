@@ -60,7 +60,7 @@ public partial class EndpointEditor
     {
         if (DataContext is not EndpointSettings endpoint) return;
 
-        var body = await ApplicationService.ApiEndpointView.DynamicApi.GetRequestBody(default, endpoint.Url).ConfigureAwait(false);
+        var body = await ApplicationService.Api.DynamicApi.GetRequestBody(default, endpoint.Url).ConfigureAwait(false);
         Application.Current.Dispatcher.Invoke(delegate
         {
             EndpointResponse.Document ??= new TextDocument();
@@ -72,7 +72,7 @@ public partial class EndpointEditor
     {
         if (DataContext is not EndpointSettings endpoint) return;
 
-        endpoint.TryValidate(ApplicationService.ApiEndpointView.DynamicApi, _type, out var response);
+        endpoint.TryValidate(ApplicationService.Api.DynamicApi, _type, out var response);
         _isTested = true;
 
         TargetResponse.Document ??= new TextDocument();
