@@ -686,7 +686,7 @@ public partial class GameSelector
         foreach (var game in games)
             _model.RemoveProfile(game);
 
-        Refresh();
+        UpdateEmpty();
         SaveLibrary();
     }
 
