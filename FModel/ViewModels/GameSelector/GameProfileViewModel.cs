@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using CUE4Parse.Encryption.Aes;
 using CUE4Parse.UE4.Assets.Exports.Texture;
@@ -11,6 +12,14 @@ using FModel.Services;
 using FModel.Settings;
 
 namespace FModel.ViewModels.GameSelector;
+
+public enum EGameSection
+{
+    [Description("Pinned")] Pinned,
+    [Description("Recently Added")] RecentlyAdded,
+    [Description("Live")] Live,
+    [Description("All Games")] AllGames
+}
 
 public sealed class GameProfileViewModel : ViewModel
 {
@@ -32,10 +41,15 @@ public sealed class GameProfileViewModel : ViewModel
     public long? SizeBytes => Summary?.Bytes;
     public DateTime? LastVisited => _original?.LastVisitedUtc.ToLocalTime();
     public DateTime? RecentUntil => _original?.AddedUtc?.AddDays(1); // Recently added profiles are considered "recent" for 24 hours after being added to the list
-    public bool RecentlyAdded => !Pinned && RecentUntil > DateTime.UtcNow;
-    public int SectionOrder => IsLive ? 2 : Pinned ? 0 : RecentlyAdded ? 1 : 3;
+    public EGameSection Section => this switch
+    {
+        { IsLive: true } => EGameSection.Live,
+        { Pinned: true } => EGameSection.Pinned,
+        _ when RecentUntil > DateTime.UtcNow => EGameSection.RecentlyAdded,
+        _ => EGameSection.AllGames
+    };
 
-    private bool KeyChanged => Aes != _saved.Aes;
+    public bool KeyChanged => Aes != _saved.Aes && (Key == null || Helper.FixKey(_saved.Aes) != Helper.FixKey(Aes));
     private bool MappingChanged => Mapping != _saved.Mapping;
     public bool HasChanges => IsSaved && Fields != _saved;
 
@@ -186,13 +200,13 @@ public sealed class GameProfileViewModel : ViewModel
     private string DirectoryError(bool directoryInUse)
     {
         if (string.IsNullOrWhiteSpace(Directory))
-            return "Choose a game folder or Android package.";
+            return "Choose a game folder or android package (.apk/.xapk).";
 
         if (!IsLive && !GamePath.IsAllowed(Directory))
             return GamePath.Warning;
 
         if (Directory != OriginalDirectory && !GameDiscoveryService.IsGameDirectoryAvailable(Directory))
-            return "Choose an existing folder or Android package.";
+            return "Choose an existing folder or android package (.apk/.xapk).";
 
         return directoryInUse ? "Another profile already uses this directory." : null;
     }

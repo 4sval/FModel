@@ -252,9 +252,7 @@ public partial class SettingsView
         if (editor.DialogResult == true)
         {
             await _applicationView.CUE4Parse.RefreshAes();
-            await _applicationView.AesManager.InitAes();
-            _applicationView.AesManager.HasChange = true;
-            await _applicationView.UpdateProvider(false);
+            await _applicationView.ReloadAes();
         }
         if (_applicationView.Status.IsReady)
             _applicationView.Status.SetStatus(EStatusKind.Ready);
@@ -270,7 +268,8 @@ public partial class SettingsView
         if (editor.DialogResult == true)
         {
             await _applicationView.CUE4Parse.InitMappings(true);
-            await _applicationView.UpdateProvider(false);
+            if (_applicationView.AesManager.HasChange)
+                await _applicationView.ReloadAes();
         }
         if (_applicationView.Status.IsReady)
             _applicationView.Status.SetStatus(EStatusKind.Ready);

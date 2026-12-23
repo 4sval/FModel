@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -7,6 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using CUE4Parse.MappingsProvider.Usmap;
 using FModel.Extensions;
@@ -24,6 +27,7 @@ namespace FModel.Views;
 public partial class GameSelector
 {
     private readonly GameSelectorViewModel _model;
+    private readonly HashSet<EGameSection> _collapsedSections = [];
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SemaphoreSlim _workers = new(3);
 
@@ -61,7 +65,7 @@ public partial class GameSelector
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_draft == null && _model.Initial != null)
-            Games.ScrollIntoView(_model.Initial);
+            Select(_model.Initial);
 
         UpdateEmpty();
         _ = RefreshRecentGames();
@@ -143,6 +147,31 @@ public partial class GameSelector
             ShowProfile(Games.SelectedItem as GameProfileViewModel);
 
         UpdateEmpty();
+    }
+
+    private void OnSectionLoaded(object sender, RoutedEventArgs e) => RestoreSection((ToggleButton) sender);
+
+    private void OnSectionChanged(object sender, DependencyPropertyChangedEventArgs e) => RestoreSection((ToggleButton) sender);
+
+    private void RestoreSection(ToggleButton header)
+    {
+        if (header.DataContext is CollectionViewGroup { Name: EGameSection section })
+            header.IsChecked = !_collapsedSections.Contains(section);
+    }
+
+    private void OnSectionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton { DataContext: CollectionViewGroup { Name: EGameSection section } } header)
+            return;
+
+        if (header.IsChecked == true)
+        {
+            _collapsedSections.Remove(section);
+        }
+        else
+        {
+            _collapsedSections.Add(section);
+        }
     }
 
     private void OnSort(object sender, RoutedEventArgs e)
@@ -287,7 +316,7 @@ public partial class GameSelector
         {
             Log.Warning(ex, "Unable to inspect {Path}", path);
             if (Current == game)
-                Notice.Text = "Could not scan this path. Check the directory and UE version.";
+                Notice.Text = "Could not scan this path.";
         }
     }
 
@@ -370,6 +399,7 @@ public partial class GameSelector
     {
         if (Current is not { } game || _focusedPath == game.Directory)
             return;
+
         game.Directory = game.Directory.Trim().Trim('"');
         InspectPath(game);
     }
@@ -407,8 +437,7 @@ public partial class GameSelector
 
     private async void OnGenerateMapping(object sender, RoutedEventArgs e)
     {
-        if (Current is not { CanGenerateMapping: true } game ||
-            Compression.SelectedItem is not EUsmapCompressionMethod compression)
+        if (Current is not { CanGenerateMapping: true } game || Compression.SelectedItem is not EUsmapCompressionMethod compression)
             return;
 
         var path = game.Directory;
@@ -445,7 +474,7 @@ public partial class GameSelector
         catch (Exception ex)
         {
             Log.Error(ex, "Mapping generation failed for {Directory}", path);
-            Notice.Text = "Mapping generation failed. Check the game binary and UE version.";
+            Notice.Text = "Mapping generation failed. Its expected for protected games.";
         }
         finally
         {
@@ -477,7 +506,7 @@ public partial class GameSelector
         _ = Inspect(Current);
     }
 
-    private void OnSaveProfile(object sender, RoutedEventArgs e)
+    private async void OnSaveProfile(object sender, RoutedEventArgs e)
     {
         var edit = Current;
         edit.Directory = edit.Directory.Trim().Trim('"');
@@ -492,7 +521,8 @@ public partial class GameSelector
         var rescan = edit.Summary == null || edit.Directory != edit.OriginalDirectory || edit.IconPath != _editing?.IconPath;
 
         _refreshing = true;
-        var game = _model.SaveProfile(edit, _editing);
+        var result = _model.SaveProfile(edit, _editing);
+        var game = result.Game;
         _refreshing = false;
         _draft = null;
 
@@ -505,6 +535,28 @@ public partial class GameSelector
 
         if (rescan)
             _ = Inspect(game);
+
+        if (!result.ReloadAes)
+            return;
+
+        var app = ApplicationService.ApplicationView;
+        IsEnabled = false;
+        try
+        {
+            if (!await app.ReloadAes())
+                Notice.Text = "Could not reload the game archives.";
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unable to reload game archives");
+            Notice.Text = "Could not reload the game archives.";
+        }
+        finally
+        {
+            IsEnabled = true;
+            if (!_lifetime.IsCancellationRequested)
+                app.Status.SetStatus(EStatusKind.Configuring);
+        }
     }
 
     private void OnDiscard(object sender, RoutedEventArgs e)
@@ -558,7 +610,7 @@ public partial class GameSelector
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error(ex, "Unable to save the game library");
-            Notice.Text = "Could not save your library. Check access to the settings file.";
+            Notice.Text = "Could not save your library.";
         }
     }
 
@@ -581,6 +633,7 @@ public partial class GameSelector
         var game = sender == RemoveProfile ? _editing : (GameProfileViewModel) ((Button) sender).DataContext;
         if (!game.CanRemove || !Confirm($"Remove the profile for {game.Name}?"))
             return;
+
         _model.RemoveProfile(game);
         Refresh();
         SaveLibrary();
@@ -647,7 +700,7 @@ public partial class GameSelector
         GameProfileViewModel first = null;
         foreach (var candidate in _detection.Pending)
         {
-            var game = _model.SaveProfile(candidate);
+            var game = _model.SaveProfile(candidate).Game;
             first ??= game;
         }
         EndReview(first);
@@ -683,7 +736,7 @@ public partial class GameSelector
         if (!GameDiscoveryService.IsGameDirectoryAvailable(selected.Directory))
         {
             UpdateEditorActions();
-            Notice.Text = "Choose an existing folder or Android package and save the profile.";
+            Notice.Text = "Choose an existing folder or android package (.apk/.xapk) and save the profile.";
             return;
         }
 

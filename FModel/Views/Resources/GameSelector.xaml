@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:FModel.Views.Resources.Converters"
         xmlns:selector="clr-namespace:FModel.ViewModels.GameSelector" xmlns:local="clr-namespace:FModel"
         xmlns:adonis="clr-namespace:AdonisUI;assembly=AdonisUI">
     <SolidColorBrush x:Key="SelectedRow" Color="{DynamicResource {x:Static adonis:Colors.AccentColor}}" Opacity=".065" />
@@ -128,13 +129,13 @@
                         <Style TargetType="Path">
                             <Setter Property="Data" Value="{StaticResource ListIcon}" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding Name.Title}" Value="Live">
+                                <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.Live}">
                                     <Setter Property="Data" Value="{StaticResource WifiIcon}" />
                                 </DataTrigger>
-                                <DataTrigger Binding="{Binding Name.Title}" Value="Pinned">
+                                <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.Pinned}">
                                     <Setter Property="Data" Value="{StaticResource PinOutlineIcon}" />
                                 </DataTrigger>
-                                <DataTrigger Binding="{Binding Name.Title}" Value="Recently Added">
+                                <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.RecentlyAdded}">
                                     <Setter Property="Data" Value="{StaticResource UpdateIcon}" />
                                 </DataTrigger>
                             </Style.Triggers>
@@ -144,7 +145,7 @@
             </Viewbox>
             <TextBlock x:Name="Title" Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
                     VerticalAlignment="Center" Margin="0,0,14,0">
-                <Run Text="{Binding Name.Title, Mode=OneWay}" /> (<Run Text="{Binding ItemCount, Mode=OneWay}" />)
+                <Run Text="{Binding Name, Mode=OneWay, Converter={x:Static converters:EnumToStringConverter.Instance}}" /> (<Run Text="{Binding ItemCount, Mode=OneWay}" />)
             </TextBlock>
             <Border Height="1" Background="{StaticResource Divider}" />
         </DockPanel>

@@ -148,7 +148,8 @@
                                                 <StackPanel>
                                                     <ToggleButton x:Name="Header"
                                                             Template="{StaticResource SectionHeader}"
-                                                            IsChecked="{Binding Name.IsExpanded, Mode=TwoWay}"
+                                                            Loaded="OnSectionLoaded" DataContextChanged="OnSectionChanged"
+                                                            Click="OnSectionClick"
                                                             Cursor="Hand" />
                                                     <ItemsPresenter x:Name="Rows" />
                                                 </StackPanel>
@@ -176,7 +177,7 @@
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Row" Background="Transparent" BorderThickness="3,0,0,0"
+                                        <Border x:Name="Row" Background="Transparent" BorderThickness="5,0,0,0"
                                                 Padding="9,0,10,0">
                                             <ContentPresenter />
                                         </Border>
@@ -365,6 +366,7 @@
                                     Height="86" Margin="0,0,14,0" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock FontSize="20" FontWeight="SemiBold" MaxHeight="56"
+                                        Validation.ErrorTemplate="{x:Null}"
                                         TextTrimming="CharacterEllipsis" TextWrapping="Wrap">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -378,6 +380,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                                 <TextBlock Text="{Binding Directory}" TextWrapping="Wrap" MaxHeight="32" LineHeight="16"
+                                        Validation.ErrorTemplate="{x:Null}"
                                         LineStackingStrategy="BlockLineHeight"
                                         Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
                                         TextTrimming="CharacterEllipsis" Margin="0,5,0,0" />

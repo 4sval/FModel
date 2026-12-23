@@ -204,9 +204,10 @@ public class ApplicationViewModel : ViewModel
         ((App) Application.Current).Restart();
     }
 
-    public async Task UpdateProvider(bool isLaunch)
+    public async Task<bool> ReloadAes()
     {
-        if (!isLaunch && !AesManager.HasChange) return;
+        if (!Status.IsReady || !await AesManager.InitAes())
+            return false;
 
         CUE4Parse.ClearProvider();
         await ApplicationService.ThreadWorkerView.Begin(cancellationToken =>
@@ -222,9 +223,14 @@ public class ApplicationViewModel : ViewModel
             });
 
             CUE4Parse.LoadVfs(aes);
-            AesManager.SetAesKeys();
         });
+
+        if (Status.Kind != EStatusKind.Completed)
+            return false;
+
+        AesManager.HasChange = false;
         RaisePropertyChanged(nameof(GameDisplayName));
+        return true;
     }
 
     public static async Task InitVgmStream()

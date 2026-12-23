@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using System.Linq;
 using System.Windows.Data;
 using FModel.Framework;
@@ -39,29 +38,8 @@ public class GameSelectorViewModel : ViewModel
 
         Initial?.IsCurrent = true;
         Library = CollectionViewSource.GetDefaultView(Games);
-        Library.GroupDescriptions.Add(new SectionGroups());
+        Library.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GameProfileViewModel.Section)));
         Sort(nameof(GameProfileViewModel.Name), ListSortDirection.Ascending);
-    }
-
-    private sealed class Section(string title)
-    {
-        public string Title { get; } = title;
-        public bool IsExpanded { get; set; } = true;
-    }
-
-    private sealed class SectionGroups : GroupDescription
-    {
-        private readonly Section _pinned = new("Pinned");
-        private readonly Section _recent = new("Recently Added");
-        private readonly Section _live = new("Live");
-        private readonly Section _all = new("All Games");
-
-        public override object GroupNameFromItem(object item, int level, CultureInfo culture)
-        {
-            var game = (GameProfileViewModel) item;
-            if (game.IsLive) return _live;
-            return game.Pinned ? _pinned : game.RecentlyAdded ? _recent : _all;
-        }
     }
 
     public static GameSettings ResolveDirectory(string path) =>
@@ -79,7 +57,7 @@ public class GameSelectorViewModel : ViewModel
         using (Library.DeferRefresh())
         {
             Library.SortDescriptions.Clear();
-            Library.SortDescriptions.Add(new(nameof(GameProfileViewModel.SectionOrder), ListSortDirection.Ascending));
+            Library.SortDescriptions.Add(new(nameof(GameProfileViewModel.Section), ListSortDirection.Ascending));
             Library.SortDescriptions.Add(new(nameof(GameProfileViewModel.Pinned), ListSortDirection.Descending));
             Library.SortDescriptions.Add(new(property, direction));
             if (property != nameof(GameProfileViewModel.Name))
@@ -87,7 +65,9 @@ public class GameSelectorViewModel : ViewModel
         }
     }
 
-    public GameProfileViewModel SaveProfile(GameProfileViewModel edit, GameProfileViewModel original = null)
+    public readonly record struct SaveProfileResult(GameProfileViewModel Game, bool ReloadAes);
+
+    public SaveProfileResult SaveProfile(GameProfileViewModel edit, GameProfileViewModel original = null)
     {
         var settings = edit.ToSettings();
         if (original == null)
@@ -117,7 +97,16 @@ public class GameSelectorViewModel : ViewModel
 
         preferences.PerDirectory[settings.GameDirectory] = settings;
         Games.Add(saved);
-        return saved;
+
+        var current = preferences.CurrentDir;
+        var reloadAes = saved.IsCurrent && edit.KeyChanged && current != null && SamePath(current.GameDirectory, settings.GameDirectory);
+        if (reloadAes)
+        {
+            current.AesKeys = settings.AesKeys;
+            current.LastAesReload = settings.LastAesReload;
+        }
+
+        return new SaveProfileResult(saved, reloadAes);
     }
 
     public void RemoveProfile(GameProfileViewModel game)
