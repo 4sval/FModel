@@ -43,6 +43,7 @@
     <None Remove="Resources\folder.png" />
     <None Remove="Resources\label.png" />
     <None Remove="Resources\fortnite.png" />
+    <None Remove="Resources\FortniteLive.png" />
     <None Remove="Resources\fortnitebr.png" />
     <None Remove="Resources\gear.png" />
     <None Remove="Resources\localization.png" />
@@ -63,6 +64,7 @@
     <None Remove="Resources\thecycle.png" />
     <None Remove="Resources\ui.png" />
     <None Remove="Resources\valorant.png" />
+    <None Remove="Resources\ValorantLive.png" />
     <None Remove="Resources\weapon.png" />
     <None Remove="Resources\windows.png" />
     <None Remove="Resources\cinematics.png" />
@@ -126,7 +128,7 @@
     <ItemGroup>
       <AdditionalFiles Include="$(IntermediateOutputPath)NativeMethods.txt" />
     </ItemGroup>
-    <WriteLinesToFile File="$(IntermediateOutputPath)NativeMethods.txt" Lines="FileOpenDialog;IFileDialogCustomize;IFileDialogControlEvents;IFileDialogEvents" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)NativeMethods.txt" Lines="FileOpenDialog;IFileDialogCustomize;IFileDialogControlEvents;IFileDialogEvents;SHCreateItemFromParsingName" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
   <ItemGroup>
@@ -168,6 +170,7 @@
     <Resource Include="Resources\folder.png" />
     <Resource Include="Resources\label.png" />
     <Resource Include="Resources\fortnite.png" />
+    <Resource Include="Resources\FortniteLive.png" />
     <Resource Include="Resources\fortnitebr.png" />
     <Resource Include="Resources\empty_folder.png" />
     <Resource Include="Resources\engine.png" />
@@ -189,6 +192,7 @@
     <Resource Include="Resources\texture.png" />
     <Resource Include="Resources\thecycle.png" />
     <Resource Include="Resources\valorant.png" />
+    <Resource Include="Resources\ValorantLive.png" />
     <Resource Include="Resources\ui.png" />
     <Resource Include="Resources\weapon.png" />
     <Resource Include="Resources\windows.png" />

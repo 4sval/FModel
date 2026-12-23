@@ -213,45 +213,7 @@
                                 Click="OnGenerateMapping"
                                 Cursor="Hand">
                             <StackPanel Orientation="Horizontal">
-                                <Path Width="12"
-                                      Height="12"
-                                      Margin="0 0 5 0"
-                                      VerticalAlignment="Center"
-                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="2"
-                                      Data="M 6,1 A 5,5 0 1 1 1,6"
-                                      RenderTransformOrigin="0.5,0.5">
-                                    <Path.RenderTransform>
-                                        <RotateTransform />
-                                    </Path.RenderTransform>
-                                    <Path.Style>
-                                        <Style TargetType="Path">
-                                            <Setter Property="Visibility"
-                                                    Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SettingsView.IsGeneratingMapping}"
-                                                             Value="True">
-                                                    <Setter Property="Visibility"
-                                                            Value="Visible" />
-                                                    <DataTrigger.EnterActions>
-                                                        <BeginStoryboard Name="MappingSpinner">
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.Angle"
-                                                                                 From="0"
-                                                                                 To="360"
-                                                                                 Duration="0:0:0.8"
-                                                                                 RepeatBehavior="Forever" />
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </DataTrigger.EnterActions>
-                                                    <DataTrigger.ExitActions>
-                                                        <RemoveStoryboard BeginStoryboardName="MappingSpinner" />
-                                                    </DataTrigger.ExitActions>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Path.Style>
-                                </Path>
+                                <Path Style="{StaticResource SpinnerStyle}" Visibility="{Binding SettingsView.IsGeneratingMapping, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <TextBlock Text="Generate Mapping" />
                             </StackPanel>
                         </Button>

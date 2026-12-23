@@ -100,7 +100,7 @@ public partial class SettingsView
 
     private void OnBrowseDirectories(object sender, RoutedEventArgs e)
     {
-        if (GamePathDialog.Browse(this) is { } path) UserSettings.Default.GameDirectory = path;
+        if (GamePathDialog.Browse(this, UserSettings.Default.GameDirectory) is { } path) UserSettings.Default.GameDirectory = path;
     }
 
     private void OnBrowseRawData(object sender, RoutedEventArgs e)
@@ -154,10 +154,10 @@ public partial class SettingsView
 
     private async void OnGenerateMapping(object sender, RoutedEventArgs e)
     {
-        await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, BrowseGameBinary);
+        await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, path => BrowseGameBinary(this, path));
     }
 
-    private string BrowseGameBinary(string archiveDirectory)
+    public static string BrowseGameBinary(Window owner, string archiveDirectory)
     {
         var openFileDialog = new OpenFileDialog
         {
@@ -166,7 +166,7 @@ public partial class SettingsView
             Filter = "Unreal Engine binaries (*.exe, *.so)|*.exe;*.so|Windows executables (*.exe)|*.exe|Android libraries (*.so)|*.so"
         };
 
-        return openFileDialog.ShowDialog(this) == true ? openFileDialog.FileName : null;
+        return openFileDialog.ShowDialog(owner) == true ? openFileDialog.FileName : null;
     }
 
     private bool TryBrowse(out string path)

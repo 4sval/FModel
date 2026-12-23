@@ -37,7 +37,6 @@ public sealed class UserSettings : ViewModel
     public static void Save()
     {
         if (!_bSave || Default == null) return;
-        Default.PerDirectory[Default.CurrentDir.GameDirectory] = Default.CurrentDir;
         File.WriteAllText(FilePath, JsonConvert.SerializeObject(Default, Formatting.Indented));
     }
 
@@ -338,15 +337,15 @@ public sealed class UserSettings : ViewModel
         set => SetProperty(ref _jsonHighlightTheme, value);
     }
 
-    private IDictionary<string, DirectorySettings> _perDirectory = new Dictionary<string, DirectorySettings>();
-    public IDictionary<string, DirectorySettings> PerDirectory
+    private IDictionary<string, GameSettings> _perDirectory = new Dictionary<string, GameSettings>();
+    public IDictionary<string, GameSettings> PerDirectory
     {
         get => _perDirectory;
         set => SetProperty(ref _perDirectory, value);
     }
 
     [JsonIgnore]
-    public DirectorySettings CurrentDir { get; set; }
+    public GameSettings CurrentDir { get; set; }
 
     /// <summary>
     /// TO DELETEEEEEEEEEEEEE

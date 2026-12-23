@@ -187,19 +187,9 @@ public class SettingsViewModel : ViewModel
             if (AndroidPackage.IsPackage(archiveDirectory) && (string.IsNullOrWhiteSpace(gameDisplayName) || gameDisplayName == "Unknown"))
                 gameDisplayName = directory.GameName;
 
-            Task<string> GenerateAsync(string sourcePath) => Task.Run(() => MappingService.Generate(sourcePath, mappingsDirectory, game, compression, gameDisplayName));
-
-            var path = await GenerateAsync(archiveDirectory);
+            var path = await MappingService.GenerateAsync(archiveDirectory, mappingsDirectory, game, compression, gameDisplayName, browseGameBinary);
             if (path == null)
-            {
-                var binary = browseGameBinary(archiveDirectory);
-                if (binary == null)
-                    return;
-
-                path = await GenerateAsync(binary);
-                if (path == null)
-                    return;
-            }
+                return;
 
             if (ReferenceEquals(directory, UserSettings.Default.CurrentDir))
                 cue4Parse.ApplyMappingFile(path);
@@ -300,18 +290,17 @@ public class SettingsViewModel : ViewModel
         return restart;
     }
 
-    private IEnumerable<EGame> EnumerateUeGames()
+    public static IEnumerable<EGame> EnumerateUeGames()
         => Enum.GetValues<EGame>()
-            .GroupBy(value => (int)value)
+            .GroupBy(value => (int) value)
             .Select(group => group.First())
-            .OrderBy(value => ((int)value & 0xFF) == 0);
+            .OrderBy(value => ((int) value & 0xFF) == 0);
+    public static IEnumerable<EUsmapCompressionMethod> EnumerateMappingCompressions() => Enum.GetValues<EUsmapCompressionMethod>().Where(value => value is not (EUsmapCompressionMethod.Oodle or EUsmapCompressionMethod.Unknown));
+
     private IEnumerable<ELanguage> EnumerateAssetLanguages() => Enum.GetValues<ELanguage>();
     private IEnumerable<EAesReload> EnumerateAesReloads() => Enum.GetValues<EAesReload>();
     private IEnumerable<EDiscordRpc> EnumerateDiscordRpcs() => Enum.GetValues<EDiscordRpc>();
     private IEnumerable<ECompressedAudio> EnumerateCompressedAudios() => Enum.GetValues<ECompressedAudio>();
-    private IEnumerable<EUsmapCompressionMethod> EnumerateMappingCompressions() => Enum.GetValues<EUsmapCompressionMethod>()
-            .Where(value => value is not (EUsmapCompressionMethod.Oodle or EUsmapCompressionMethod.Unknown))
-            .Reverse();
     private IEnumerable<EIconStyle> EnumerateCosmeticStyles() => Enum.GetValues<EIconStyle>();
     private IEnumerable<EJsonHighlightTheme> EnumerateJsonHighlightThemes() => Enum.GetValues<EJsonHighlightTheme>();
 }

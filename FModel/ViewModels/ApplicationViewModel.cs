@@ -16,6 +16,7 @@ using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels.Commands;
+using FModel.ViewModels.GameSelector;
 using FModel.Views;
 using FModel.Views.Resources.Controls;
 using MessageBox = AdonisUI.Controls.MessageBox;
@@ -143,51 +144,55 @@ public class ApplicationViewModel : ViewModel
         Status.SetStatus(EStatusKind.Ready);
     }
 
-    public DirectorySettings AvoidEmptyGameDirectory(bool bAlreadyLaunched)
+    public GameSettings AvoidEmptyGameDirectory(bool bAlreadyLaunched)
     {
         var gameDirectory = UserSettings.Default.GameDirectory;
         if (!bAlreadyLaunched && GameDiscoveryService.IsGameDirectoryAvailable(gameDirectory))
-            return UserSettings.Default.PerDirectory.TryGetValue(gameDirectory, out var currentDir) ? currentDir : new GameSelectorViewModel(gameDirectory).SelectedDirectory;
+        {
+            if (!UserSettings.Default.PerDirectory.TryGetValue(gameDirectory, out var currentDir))
+                UserSettings.Default.PerDirectory[gameDirectory] = currentDir = GameSelectorViewModel.ResolveDirectory(gameDirectory);
+
+            currentDir.LastVisitedUtc = DateTime.UtcNow;
+            return currentDir;
+        }
 
         Status.SetStatus(EStatusKind.Configuring);
-        var gameLauncherViewModel = new GameSelectorViewModel(gameDirectory);
-        var result = new DirectorySelector(gameLauncherViewModel).ShowDialog();
+        var gameSelectorViewModel = new GameSelectorViewModel(gameDirectory);
+        var result = new Views.GameSelector(gameSelectorViewModel).ShowDialog();
         Status.SetStatus(EStatusKind.Ready);
         if (!result.HasValue || !result.Value) return null;
 
-        UserSettings.Default.GameDirectory = gameLauncherViewModel.SelectedDirectory.GameDirectory;
-        if (!bAlreadyLaunched || UserSettings.Default.CurrentDir.Equals(gameLauncherViewModel.SelectedDirectory))
-            return gameLauncherViewModel.SelectedDirectory;
+        UserSettings.Default.GameDirectory = gameSelectorViewModel.SelectedDirectory.GameDirectory;
+        if (!bAlreadyLaunched || gameSelectorViewModel.ApplySelection())
+            return gameSelectorViewModel.SelectedDirectory;
 
-        UserSettings.Default.CurrentDir = gameLauncherViewModel.SelectedDirectory;
         RestartWithWarning();
         return null;
     }
 
-    public DirectorySettings AddGameDirectory(string directory)
+    public GameSettings AddGameDirectory(string directory)
     {
         if (Status.Kind is EStatusKind.Configuring)
         {
-            var directorySelector = Helper.GetWindow<DirectorySelector>("Directory Selector", null);
-            directorySelector.AddManualGame(directory);
+            var gameSelector = Helper.GetWindow<Views.GameSelector>("Game Selector", null);
+            gameSelector.AddManualGame(directory);
             return null;
         }
         else
-        {
+        {   
             Status.SetStatus(EStatusKind.Configuring);
-            var gameLauncherViewModel = new GameSelectorViewModel(UserSettings.Default.GameDirectory);
-            var directorySelector = new DirectorySelector(gameLauncherViewModel);
-            directorySelector.AddManualGame(directory);
-            var result = directorySelector.ShowDialog();
+            var gameSelectorViewModel = new GameSelectorViewModel(UserSettings.Default.GameDirectory);
+            var gameSelector = new Views.GameSelector(gameSelectorViewModel);
+            gameSelector.AddManualGame(directory);
+            var result = gameSelector.ShowDialog();
             Status.SetStatus(EStatusKind.Ready);
             if (!result.HasValue || !result.Value)
                 return null;
 
-            UserSettings.Default.GameDirectory = gameLauncherViewModel.SelectedDirectory.GameDirectory;
-            if (UserSettings.Default.CurrentDir.Equals(gameLauncherViewModel.SelectedDirectory))
-                return gameLauncherViewModel.SelectedDirectory;
+            UserSettings.Default.GameDirectory = gameSelectorViewModel.SelectedDirectory.GameDirectory;
+            if (gameSelectorViewModel.ApplySelection())
+                return gameSelectorViewModel.SelectedDirectory;
 
-            UserSettings.Default.CurrentDir = gameLauncherViewModel.SelectedDirectory;
             RestartWithWarning();
             return null;
         }

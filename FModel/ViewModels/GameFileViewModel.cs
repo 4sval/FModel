@@ -631,18 +631,10 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
     private void SetPreviewImage(SKBitmap bitmap)
     {
-        if (bitmap.Width <= 0 || bitmap.Height <= 0)
-            return;
-
-        var scale = Math.Min(1, (double) MaxPreviewSize / Math.Max(bitmap.Width, bitmap.Height));
-        using var pixels = new SKBitmap(new SKImageInfo(Math.Max(1, (int) (bitmap.Width * scale)), Math.Max(1, (int) (bitmap.Height * scale)), SKColorType.Bgra8888, SKAlphaType.Premul));
-
-        if (!bitmap.ScalePixels(pixels, SKFilterQuality.Low))
-            return;
-
-        var image = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Pbgra32, null, pixels.GetPixels(), pixels.ByteCount, pixels.RowBytes);
-        image.Freeze();
-        PublishPreview(image);
+        if (bitmap.ToBitmapSource(MaxPreviewSize) is { } image)
+        {
+            PublishPreview(image);
+        }
     }
 
     private void PublishPreview(ImageSource image, bool rendered = false) => Application.Current.Dispatcher.InvokeAsync(() =>

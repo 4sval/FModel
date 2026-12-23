@@ -123,15 +123,15 @@ public partial class DropOverlay : UserControl
         if (!_applicationView.Status.IsReady || !e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetData(DataFormats.FileDrop) is not string[] files)
             return;
 
-        var directorySelectorIsVisible = _applicationView.Status.Kind is EStatusKind.Configuring;
-        if (!directorySelectorIsVisible && (Helper.IsWindowOpen<DictionaryEditor>() || Helper.IsWindowOpen<EndpointEditor>()))
+        var gameSelectorIsVisible = _applicationView.Status.Kind is EStatusKind.Configuring;
+        if (!gameSelectorIsVisible && (Helper.IsWindowOpen<DictionaryEditor>() || Helper.IsWindowOpen<EndpointEditor>()))
         {
             _applicationView.Status.SetStatus(EStatusKind.Configuring);
             return;
         }
 
-        var allowMappings = !directorySelectorIsVisible && sender is MainWindow or SettingsView;
-        if (!allowMappings && sender is not DirectorySelector)
+        var allowMappings = !gameSelectorIsVisible && sender is MainWindow or SettingsView;
+        if (!allowMappings && sender is not GameSelector)
             return;
 
         foreach (var path in files)

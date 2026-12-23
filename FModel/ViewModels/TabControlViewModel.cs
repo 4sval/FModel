@@ -139,7 +139,7 @@ public class TabImage : ViewModel
         using var opaque = NoAlpha ? _bmp.Copy(SKColorType.Rgb888x) : null;
         using var data = (opaque ?? _bmp).Encode(SKEncodedImageFormat.Png, 100);
         using var stream = new MemoryStream(data.ToArray(), false);
-        Image = CreateImage(stream);
+        Image = stream.ToBitmapImage();
     }
 
     public void Encode(ExportOptions options)
@@ -172,18 +172,6 @@ public class TabImage : ViewModel
         }
 
         ExportName = _name + "." + ext;
-    }
-
-    private static BitmapImage CreateImage(Stream stream)
-    {
-        stream.Position = 0;
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.StreamSource = stream;
-        image.EndInit();
-        image.Freeze();
-        return image;
     }
 
     private SKBitmap _bmp;

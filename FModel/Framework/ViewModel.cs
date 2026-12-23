@@ -42,7 +42,7 @@ public class ViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IDataErro
     public void AddValidationError(string propertyName, string errorMessage)
     {
         if (!_validationErrors.ContainsKey(propertyName))
-            _validationErrors.Add(propertyName, new List<string>());
+            _validationErrors.Add(propertyName, []);
 
         _validationErrors[propertyName].Add(errorMessage);
     }

@@ -15,7 +15,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media.Imaging;
 
 namespace FModel.Views;
 
@@ -116,12 +115,7 @@ public partial class ImageMerger
 
             using var data = bmp.Encode(SKEncodedImageFormat.Png, 100);
             using var stream = new MemoryStream(_imageBuffer = data.ToArray());
-            var photo = new BitmapImage();
-            photo.BeginInit();
-            photo.CacheOption = BitmapCacheOption.OnLoad;
-            photo.StreamSource = stream;
-            photo.EndInit();
-            photo.Freeze();
+            var photo = stream.ToBitmapImage();
 
             Application.Current.Dispatcher.Invoke(delegate { ImagePreview.Source = photo; });
         }).ContinueWith(t =>

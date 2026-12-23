@@ -75,13 +75,10 @@
         <Grid Grid.Row="0">
             <Menu>
                 <MenuItem Header="Directory">
-                    <MenuItem Header="Selector" Command="{Binding MenuCommand}" CommandParameter="Directory_Selector">
+                    <MenuItem Header="Game Selector" Command="{Binding MenuCommand}" CommandParameter="Game_Selector">
                         <MenuItem.Icon>
-                            <Viewbox Width="16" Height="16">
-                                <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource DirectoryIcon}" />
-                                </Canvas>
-                            </Viewbox>
+                            <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                                  Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource GamepadIcon}"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="AES" Command="{Binding MenuCommand}" CommandParameter="Directory_AES" IsEnabled="{Binding Status.IsReady}">

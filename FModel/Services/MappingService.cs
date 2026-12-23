@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.Versions;
 using FModel.Integrations;
@@ -16,6 +17,18 @@ public static class MappingService
         public string Path { get; } = path;
 
         public bool Generate(string output, EUsmapCompressionMethod compression) => library == null ? UsmapGenerator.Generate(Path, output, compression) : UsmapGenerator.Generate(library, output, compression);
+    }
+
+    public static async Task<string> GenerateAsync(string archiveDirectory, string mappingsDirectory, EGame game, EUsmapCompressionMethod compression, string gameDisplayName, Func<string, string> browseGameBinary)
+    {
+        Task<string> GenerateFrom(string path) => Task.Run(() => Generate(path, mappingsDirectory, game, compression, gameDisplayName));
+
+        var result = await GenerateFrom(archiveDirectory);
+        if (result != null)
+            return result;
+
+        var binary = browseGameBinary(archiveDirectory);
+        return binary == null ? null : await GenerateFrom(binary);
     }
 
     public static string Generate(string sourcePath, string mappingsDirectory, EGame game, EUsmapCompressionMethod compression, string gameDisplayName = null)
@@ -97,7 +110,7 @@ public static class MappingService
         string match = null;
         for (var directory = archive; directory.Parent != null; directory = directory.Parent)
         {
-            if (FindWindowsExecutable(directory) is { } executable)
+            if (GameDiscoveryService.FindWindowsExecutable(directory) is { } executable)
                 return executable;
 
             foreach (var relative in AndroidPackage.AndroidLibraryDirectories)
@@ -112,7 +125,7 @@ public static class MappingService
         var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint };
         foreach (var child in Descendants(archive))
         {
-            if (Directory.Exists(Path.Combine(child.FullName, "Content", "Paks")) && FindWindowsExecutable(child) is { } exe)
+            if (Directory.Exists(Path.Combine(child.FullName, "Content", "Paks")) && GameDiscoveryService.FindWindowsExecutable(child) is { } exe)
                 AddMatch(exe);
 
             CheckLibraries(child);
@@ -153,27 +166,5 @@ public static class MappingService
                     yield return nested;
             }
         }
-    }
-
-    private static string FindWindowsExecutable(DirectoryInfo project)
-    {
-        var binaries = Path.Combine(project.FullName, "Binaries", "Win64");
-        if (!Directory.Exists(binaries))
-            return null;
-
-        var preferred = Path.Combine(binaries, $"{project.Name}-Win64-Shipping.exe");
-        if (File.Exists(preferred))
-            return preferred;
-
-        var projectExecutable = Path.Combine(binaries, $"{project.Name}.exe");
-        if (File.Exists(projectExecutable))
-            return projectExecutable;
-
-        return Directory.EnumerateFiles(binaries, "*-Shipping.exe").Take(2).ToArray() switch
-        {
-            [] => Directory.EnumerateFiles(binaries, "*.exe").Take(2).ToArray() is [var single] ? single : null, // For games such as `Ravage/Binaries/Win64/Halloween.exe`, it will only work if there is a single executable in the directory
-            [var executable] => executable,
-            _ => throw new FileNotFoundException($"Found multiple shipping executables in '{binaries}'.")
-        };
     }
 }

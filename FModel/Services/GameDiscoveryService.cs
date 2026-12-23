@@ -14,55 +14,56 @@ using Serilog;
 
 namespace FModel.Services;
 
-public sealed class GameDiscoveryService
+public static partial class GameDiscoveryService
 {
     public static bool IsGameDirectoryAvailable(string gameDirectory)
-        => gameDirectory is Constants._FN_LIVE_TRIGGER or Constants._VAL_LIVE_TRIGGER || Directory.Exists(gameDirectory) || AndroidPackage.IsPackage(gameDirectory);
+        => gameDirectory is Constants._FN_LIVE_TRIGGER or Constants._VAL_LIVE_TRIGGER || GamePath.IsAllowed(gameDirectory) && (Directory.Exists(gameDirectory) || AndroidPackage.IsPackage(gameDirectory));
 
     public static string GetGameName(string path)
     {
         if (AndroidPackage.GetDisplayName(path) is { } displayName)
             return displayName;
 
-        // install_folder/
-        //     ├─ Engine/
-        //     ├─ GameName/
-        //     │  ├─ Binaries/
-        //     │  ├─ Content/
-        //     │  │  ├─ Paks/
-        // our goal is to get the GameName folder
-        var dir = new DirectoryInfo(path);
-        if (dir.Name.Equals("Paks", StringComparison.InvariantCulture) && dir.Parent is { Parent: not null } &&
-                dir.Parent.Name.Equals("Content", StringComparison.InvariantCulture) &&
-                dir.Parent.Parent.GetDirectories().Any(x => x.Name == "Binaries"))
-        {
-            return dir.Parent.Parent.Name;
-        }
+        // Use the GameName folder when the user selects a content directory
+        //
+        // UE4 / UE5 / UE6               UE3
+        // install_folder/               install_folder/
+        // ├─ Engine/                    ├─ Binaries/
+        // └─ GameName/                  └─ GameName/
+        //    ├─ Binaries/                  └─ CookedPC/ or CookedPCConsole/
+        //    └─ Content/
+        //       └─ Paks/
+        var folder = new DirectoryInfo(path);
+        if (IsCooked(folder))
+            return folder.Parent.Name;
 
-        return dir.Name;
+        if (IsPaks(folder) && Directory.Exists(Path.Combine(GetProjectDirectory(folder).FullName, "Binaries")))
+            return GetProjectDirectory(folder).Name;
+
+        return folder.Name;
     }
 
-    public static EGame DetectEngineVersion(string gameDirectory)
+    public static EGame DetectEngineVersion(string gameDirectory, int? steamId = null)
     {
         if (Directory.Exists(gameDirectory))
         {
-            var paks = gameDirectory;
-            if (!gameDirectory.EndsWith("Paks", StringComparison.OrdinalIgnoreCase))
-            {
-                var dirs = Directory.GetDirectories(gameDirectory, "Paks", SearchOption.AllDirectories);
-                paks = dirs.Length == 1 ? dirs[0] : dirs.FirstOrDefault(x => !x.EndsWith(@"Engine\Programs\CrashReportClient\Content\Paks")) ?? gameDirectory;
+            var root = new DirectoryInfo(gameDirectory);
+            var content = FindContent(root);
+            var project = content == null ? root : GetProjectDirectory(content);
 
-                if (Directory.GetFiles(gameDirectory, "*.exe") is { Length: 1 } exe && FromExe(exe[0]) is { } bootstrap)
-                    return bootstrap;
-            }
+            if (content != null && DetectCustomVersion(project, IsCooked(content), steamId) is { } preset)
+                return preset;
 
-            foreach (var exe in WindowsExecutables(Path.Combine(paks, "..", "..")))
+            if (!gameDirectory.EndsWith("Paks", StringComparison.OrdinalIgnoreCase) && Directory.GetFiles(gameDirectory, "*.exe") is { Length: 1 } exe && FromExe(exe[0]) is { } bootstrap)
+                return bootstrap;
+
+            foreach (var binary in WindowsExecutables(project).Concat(EngineExecutables(project)))
             {
-                if (FromExe(exe) is { } version)
+                if (FromExe(binary) is { } version)
                     return version;
             }
 
-            foreach (var manifest in FindManifests(paks))
+            foreach (var manifest in FindManifests(content?.FullName ?? gameDirectory))
             {
                 try
                 {
@@ -98,6 +99,8 @@ public sealed class GameDiscoveryService
         return EGame.GAME_UE4_LATEST;
     }
 
+    public static bool HasAndroidManifest(string path) => FindManifests(path).Any();
+
     private static IEnumerable<string> FindManifests(string directory)
     {
         for (var current = new DirectoryInfo(directory); current.Parent != null; current = current.Parent)
@@ -112,22 +115,119 @@ public sealed class GameDiscoveryService
         }
     }
 
-    private static IEnumerable<string> WindowsExecutables(string project)
-    {
-        var binaries = Path.Combine(project, "Binaries", "Win64");
-        if (Directory.Exists(binaries))
-        {
-            var candidates = Directory.GetFiles(binaries, "*-Win64-Shipping.exe");
-            if (candidates.Length == 0 && Directory.GetFiles(binaries, "*.exe") is { Length: < 3 } exes)
-                candidates = exes;
+    private static readonly EnumerationOptions _folderOptions = new() { AttributesToSkip = FileAttributes.ReparsePoint };
 
-            foreach (var exe in candidates)
+    private static bool IsPaks(DirectoryInfo folder) =>
+        folder.Name.Equals("Paks", StringComparison.OrdinalIgnoreCase) &&
+        folder.Parent?.Name.Equals("Content", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static DirectoryInfo GetProjectDirectory(DirectoryInfo content) =>
+        IsPaks(content) ? content.Parent.Parent : content.Parent;
+
+    private static bool IsCooked(DirectoryInfo folder) =>
+        folder.Name.Equals("CookedPC", StringComparison.OrdinalIgnoreCase) ||
+        folder.Name.Equals("CookedPCConsole", StringComparison.OrdinalIgnoreCase);
+
+    private static DirectoryInfo FindContent(DirectoryInfo root)
+    {
+        if (IsPaks(root) || IsCooked(root))
+            return root;
+
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        return root.EnumerateDirectories("*", options).FirstOrDefault(folder =>
+            (IsPaks(folder) || IsCooked(folder)) &&
+            !GetProjectDirectory(folder).Name.Equals("CrashReportClient", StringComparison.OrdinalIgnoreCase) &&
+            !GetProjectDirectory(folder).Name.Equals("Engine", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string FindWindowsExecutable(DirectoryInfo project, string platform = "Win64", bool requireUnique = true)
+    {
+        var binaries = Path.Combine(project.FullName, "Binaries", platform);
+        if (!Directory.Exists(binaries))
+            return null;
+
+        var preferred = Path.Combine(binaries, $"{project.Name}-{platform}-Shipping.exe");
+        if (File.Exists(preferred))
+            return preferred;
+
+        var executable = Path.Combine(binaries, $"{project.Name}.exe");
+        if (File.Exists(executable))
+            return executable;
+
+        var shipping = Directory.EnumerateFiles(binaries, "*-Shipping.exe").Take(2).ToArray();
+        if (requireUnique && shipping.Length > 1)
+            throw new FileNotFoundException($"Found multiple shipping executables in '{binaries}'.");
+
+        return shipping.FirstOrDefault();
+    }
+
+    private static IEnumerable<string> WindowsExecutables(DirectoryInfo project)
+    {
+        foreach (var platform in new[] { "Win64", "WinGDK", "Win32" })
+        {
+            if (FindWindowsExecutable(project, platform, requireUnique: false) is { } shipping)
+                yield return shipping;
+
+            else
             {
-                yield return exe;
+                var binaries = Path.Combine(project.FullName, "Binaries", platform);
+                if (Directory.Exists(binaries) && Directory.GetFiles(binaries, "*.exe") is { Length: < 3 } exes)
+                    foreach (var exe in exes)
+                        yield return exe;
+            }
+        }
+    }
+
+    internal static IEnumerable<(string Path, bool IsGameBinary)> IconExecutables(DirectoryInfo root)
+    {
+        if (IsCooked(root) && root.Parent?.Parent is { } gameRoot)
+        {
+            foreach (var exe in WindowsExecutables(gameRoot))
+            {
+                yield return (exe, true);
+            }
+
+            yield break;
+        }
+
+        var content = IsPaks(root) ? root.Parent : root;
+        var project = content?.Name.Equals("Content", StringComparison.OrdinalIgnoreCase) == true ? content.Parent : root;
+        if (project == null)
+            yield break;
+
+        var install = project;
+        if (project != root || Directory.Exists(Path.Combine(project.FullName, "Binaries")))
+        {
+            foreach (var exe in WindowsExecutables(project))
+            {
+                yield return (exe, true);
+            }
+
+            install = project.Parent ?? project;
+        }
+        else
+        {
+            foreach (var child in project.EnumerateDirectories("*", _folderOptions))
+            {
+                if (child.Name.Equals("Engine", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(Path.Combine(child.FullName, "Content")))
+                    continue;
+
+                foreach (var exe in WindowsExecutables(child))
+                {
+                    yield return (exe, true);
+                }
             }
         }
 
-        var engine = Path.Combine(project, "..", "Engine", "Binaries", "Win64");
+        foreach (var file in install.EnumerateFiles("*.exe", _folderOptions).OrderByDescending(x => x.Name.StartsWith(project.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            yield return (file.FullName, false);
+        }
+    }
+
+    private static IEnumerable<string> EngineExecutables(DirectoryInfo project)
+    {
+        var engine = Path.Combine(project.FullName, "..", "Engine", "Binaries", "Win64");
         if (!Directory.Exists(engine))
             yield break;
 
@@ -162,9 +262,10 @@ public sealed class GameDiscoveryService
         const string suffix = ".GameActivity.EngineVersion";
 
         string value;
+        string package;
         if (AndroidPackage.IsBinaryManifest(stream))
         {
-            var application = AndroidPackage.ReadBinaryApplication(stream);
+            var application = AndroidPackage.ReadBinaryApplication(stream, out package);
             var metadata = application?.ChildNodes.GetValueOrDefault("meta-data");
             var engine = metadata?.FirstOrDefault(item => item.Attributes.GetValueOrDefault("name")?.FirstOrDefault()?.EndsWith(suffix, StringComparison.Ordinal) == true);
             value = engine?.Attributes.GetValueOrDefault("value")?.FirstOrDefault();
@@ -172,9 +273,17 @@ public sealed class GameDiscoveryService
         else
         {
             XNamespace android = AndroidPackage.AndroidNamespace;
-            var engine = XElement.Load(stream).Descendants("meta-data").FirstOrDefault(item => item.Attribute(android + "name")?.Value.EndsWith(suffix, StringComparison.Ordinal) == true);
+            var manifest = XElement.Load(stream);
+            if (manifest.Attribute("split") != null)
+                return null;
+
+            package = manifest.Attribute("package")?.Value;
+            var engine = manifest.Descendants("meta-data").FirstOrDefault(item => item.Attribute(android + "name")?.Value.EndsWith(suffix, StringComparison.Ordinal) == true);
             value = engine?.Attribute(android + "value")?.Value;
         }
+
+        if (AndroidVersion(package) is { } preset)
+            return preset;
 
         return Version.TryParse(value, out var version) ? ToGame(version.Major, version.Minor, path) : null;
     }
@@ -182,294 +291,184 @@ public sealed class GameDiscoveryService
     private static EGame? ToGame(int major, int minor, string path)
     {
         var game = GameUtils.FromEngineVersion(major, minor);
+
         if (game != null)
             Log.Information("Detected UE version {Game} from {Path}", game, path);
 
         return game;
     }
 
-    public IEnumerable<DirectorySettings> EnumerateInstalledGames() => EnumerateDetectedGames().Where(game => game != null);
-
-    private IEnumerable<DirectorySettings> EnumerateDetectedGames()
+    public static IEnumerable<GameSettings> LiveGames()
     {
-        yield return GetUnrealEngineGame("Fortnite", "\\FortniteGame\\Content\\Paks", EGame.GAME_UE6_0);
-        yield return DirectorySettings.Default("Fortnite [LIVE]", Constants._FN_LIVE_TRIGGER, ue: EGame.GAME_UE6_0);
-        yield return GetUnrealEngineGame("Pewee", "\\RogueCompany\\Content\\Paks", EGame.GAME_RogueCompany);
-        yield return GetUnrealEngineGame("Rosemallow", "\\Indiana\\Content\\Paks", EGame.GAME_UE4_21);
-        yield return GetUnrealEngineGame("Catnip", "\\OakGame\\Content\\Paks", EGame.GAME_Borderlands3);
-        yield return GetUnrealEngineGame("AzaleaAlpha", "\\Prospect\\Content\\Paks", EGame.GAME_UE4_27);
-        yield return GetUnrealEngineGame("shoebill", "\\SwGame\\Content\\Paks", EGame.GAME_StarWarsJediFallenOrder);
-        yield return GetUnrealEngineGame("Snoek", "\\StateOfDecay2\\Content\\Paks", EGame.GAME_StateOfDecay2);
-        yield return GetUnrealEngineGame("711c5e95dc094ca58e5f16bd48e751d6", "\\MultiVersus\\Content\\Paks", EGame.GAME_UE4_26);
-        yield return GetUnrealEngineGame("9361c8c6d2f34b42b5f2f61093eedf48", "\\TslGame\\Content\\Paks", EGame.GAME_PlayerUnknownsBattlegrounds);
-        yield return GetRiotGame("VALORANT", "ShooterGame\\Content\\Paks", EGame.GAME_Valorant);
-        yield return DirectorySettings.Default("VALORANT [LIVE]", Constants._VAL_LIVE_TRIGGER, ue: EGame.GAME_Valorant);
-        yield return GetSteamGame(381210, "\\DeadByDaylight\\Content\\Paks", EGame.GAME_DeadByDaylight, aesKey: "0x22b1639b548124925cf7b9cbaa09f9ac295fcf0324586d6b37ee1d42670b39b3"); // Dead By Daylight
-        yield return GetSteamGame(578080, "\\TslGame\\Content\\Paks", EGame.GAME_PlayerUnknownsBattlegrounds); // PUBG
-        yield return GetSteamGame(1172380, "\\SwGame\\Content\\Paks", EGame.GAME_StarWarsJediFallenOrder); // STAR WARS Jedi: Fallen Order™
-        yield return GetSteamGame(677620, "\\PortalWars\\Content\\Paks", EGame.GAME_Splitgate); // Splitgate
-        yield return GetSteamGame(1172620, "\\Athena\\Content\\Paks", EGame.GAME_SeaOfThieves); // Sea of Thieves
-        yield return GetSteamGame(1665460, "\\pak", EGame.GAME_UE4_26); // eFootball 2023
-        yield return GetRockstarGamesGame("GTA III - Definitive Edition", "\\Gameface\\Content\\Paks", EGame.GAME_GTATheTrilogyDefinitiveEdition);
-        yield return GetRockstarGamesGame("GTA San Andreas - Definitive Edition", "\\Gameface\\Content\\Paks", EGame.GAME_GTATheTrilogyDefinitiveEdition);
-        yield return GetRockstarGamesGame("GTA Vice City - Definitive Edition", "\\Gameface\\Content\\Paks", EGame.GAME_GTATheTrilogyDefinitiveEdition);
-        yield return GetLevelInfiniteGame("tof_launcher", "\\Hotta\\Content\\Paks", EGame.GAME_TowerOfFantasy);
+        yield return GameSettings.Default("Fortnite [LIVE]", Constants._FN_LIVE_TRIGGER, ue: EGame.GAME_UE6_0);
+        yield return GameSettings.Default("VALORANT [LIVE]", Constants._VAL_LIVE_TRIGGER, ue: EGame.GAME_Valorant);
     }
 
-    private LauncherInstalled _launcherInstalled;
-    private DirectorySettings GetUnrealEngineGame(string gameName, string pakDirectory, EGame ueVersion)
+    public static IEnumerable<GameSettings> DiscoverGames()
     {
-        _launcherInstalled ??= GetDriveLauncherInstalls<LauncherInstalled>("ProgramData\\Epic\\UnrealEngineLauncher\\LauncherInstalled.dat");
-        if (_launcherInstalled?.InstallationList != null)
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var install in LauncherInstalls())
         {
-            foreach (var installationList in _launcherInstalled.InstallationList)
+            if (!Directory.Exists(install.Root) || !GamePath.IsAllowed(install.Root))
+                continue;
+
+            foreach (var project in new DirectoryInfo(install.Root).EnumerateDirectories("*", _folderOptions))
             {
-                var gameDir = $"{installationList.InstallLocation}{pakDirectory}";
-                if (installationList.AppName.Equals(gameName, StringComparison.OrdinalIgnoreCase) && Directory.Exists(gameDir))
-                {
-                    Log.Debug("Found {GameName} in LauncherInstalled.dat", gameName);
-                    return DirectorySettings.Default(installationList.AppName, gameDir, ue: ueVersion);
-                }
+                if (project.Name.Equals("Engine", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var path = ContentPath(project);
+                if (path == null || !GamePath.IsAllowed(path) || !seen.Add(path))
+                    continue;
+
+                var version = DetectEngineVersion(path, install.SteamId);
+                yield return GameSettings.Default(install.Name, path, ue: version);
             }
         }
-
-        return null;
     }
 
-    private RiotClientInstalls _riotClientInstalls;
-    private DirectorySettings GetRiotGame(string gameName, string pakDirectory, EGame ueVersion)
+    private static string ContentPath(DirectoryInfo project)
     {
-        _riotClientInstalls ??= GetDriveLauncherInstalls<RiotClientInstalls>("ProgramData\\Riot Games\\RiotClientInstalls.json");
-        if (_riotClientInstalls is { AssociatedClient: { } })
+        foreach (var relative in new[] { @"Content\Paks", "CookedPCConsole", "CookedPC" })
         {
-            foreach (var (key, _) in _riotClientInstalls.AssociatedClient)
-            {
-                var gameDir = $"{key.Replace('/', '\\')}{pakDirectory}";
-                if (key.Contains(gameName, StringComparison.OrdinalIgnoreCase) && Directory.Exists(gameDir))
-                {
-                    Log.Debug("Found {GameName} in RiotClientInstalls.json", gameName);
-                    return DirectorySettings.Default(gameName, gameDir, ue: ueVersion);
-                }
-            }
+            var path = Path.Combine(project.FullName, relative);
+            if (Directory.Exists(path))
+                return path;
         }
 
         return null;
     }
 
-    private static DirectorySettings GetSteamGame(int id, string pakDirectory, EGame ueVersion, string aesKey = "")
+    private sealed record Install(string Name, string Root, int? SteamId = null);
+
+    private static IEnumerable<Install> LauncherInstalls() => SteamInstalls().Concat(EpicInstalls()).Concat(RiotInstalls()).Concat(RegistryInstalls());
+
+    private static IEnumerable<Install> EpicInstalls()
     {
-        var steamInfo = SteamDetection.GetSteamGameById(id);
-        if (steamInfo is not null)
+        var epic = ReadLauncher<EpicManifest>(@"Epic\UnrealEngineLauncher\LauncherInstalled.dat");
+        foreach (var app in epic?.InstallationList ?? [])
         {
-            Log.Debug("Found {GameName} in steam manifests", steamInfo.Name);
-            return DirectorySettings.Default(steamInfo.Name, $"{steamInfo.GameRoot}{pakDirectory}", ue: ueVersion, aes: aesKey);
+            if (string.IsNullOrWhiteSpace(app?.InstallLocation))
+                continue;
+
+            var root = Path.TrimEndingDirectorySeparator(app.InstallLocation);
+            yield return new Install(Path.GetFileName(root), root);
+        }
+    }
+
+    private static IEnumerable<Install> RiotInstalls()
+    {
+        var riot = ReadLauncher<RiotManifest>(@"Riot Games\RiotClientInstalls.json");
+        if (riot?.AssociatedClient == null)
+            yield break;
+
+        foreach (var path in riot.AssociatedClient.Keys)
+        {
+            if (path.Contains("VALORANT", StringComparison.OrdinalIgnoreCase))
+                yield return new Install("VALORANT", path);
+        }
+    }
+
+    private static IEnumerable<Install> RegistryInstalls()
+    {
+        const string uninstall = @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+        foreach (var title in new[] { "GTA III", "GTA San Andreas", "GTA Vice City" })
+        {
+            var name = title + " - Definitive Edition";
+            if (RegistryString($@"{uninstall}\{name}", "InstallLocation") is { } root)
+                yield return new Install(name, root);
         }
 
-        return null;
+        const string tower = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\tof_launcher";
+        if (RegistryString(tower, "GameInstallPath") is { } location)
+            yield return new Install(RegistryString(tower, "DisplayName") ?? "Tower of Fantasy", location);
     }
 
-    private static string GetRegistryValue(string path, string name, RegistryHive root)
+    private static string RegistryString(string key, string value)
     {
-        using var hive = RegistryKey.OpenBaseKey(root, RegistryView.Default);
-        using var key = hive.OpenSubKey(path);
-        return key?.GetValue(name) as string ?? string.Empty;
-    }
-
-    private static DirectorySettings GetRockstarGamesGame(string key, string pakDirectory, EGame ueVersion)
-    {
-        var installLocation = string.Empty;
         try
         {
-            installLocation = GetRegistryValue(@$"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{key}", "InstallLocation", RegistryHive.LocalMachine);
+            return Registry.GetValue(key, value, null) as string;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            // ignored
+            Log.Debug(ex, "Cannot read launcher registry key {Key}", key);
+            return null;
         }
-
-        var gameDir = $"{installLocation}{pakDirectory}";
-        if (Directory.Exists(gameDir))
-        {
-            Log.Debug("Found {GameName} in the registry", key);
-            return DirectorySettings.Default(key, gameDir, ue: ueVersion);
-        }
-
-        return null;
     }
 
-    private static DirectorySettings GetLevelInfiniteGame(string key, string pakDirectory, EGame ueVersion)
+    private sealed record EpicManifest(Installation[] InstallationList);
+    private sealed record Installation(string InstallLocation);
+    private sealed record RiotManifest([property: JsonProperty("associated_client")] Dictionary<string, string> AssociatedClient);
+
+    private static T ReadLauncher<T>(string relativePath)
     {
-        var installLocation = string.Empty;
-        var displayName = string.Empty;
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), relativePath);
+        if (!File.Exists(path))
+            return default;
 
         try
         {
-            installLocation = GetRegistryValue($@"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{key}", "GameInstallPath", RegistryHive.CurrentUser);
-            displayName = GetRegistryValue($@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{key}", "DisplayName", RegistryHive.CurrentUser);
+            return JsonConvert.DeserializeObject<T>(File.ReadAllText(path));
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            // ignored
+            Log.Warning(ex, "Unable to read launcher manifest {Path}", path);
+            return default;
         }
+    }
 
-        var gameDir = $"{installLocation}{pakDirectory}";
-        if (Directory.Exists(gameDir))
+    private static IEnumerable<Install> SteamInstalls()
+    {
+        var steam = RegistryString(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
+        if (!Directory.Exists(steam))
+            yield break;
+
+        var config = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+        var libraries = SteamFields(config).Where(pair => pair.Key == "path").Select(pair => pair.Value);
+        foreach (var library in libraries.Prepend(steam).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            Log.Debug("Found {GameName} in the registry", key);
-            return DirectorySettings.Default(displayName, gameDir, ue: ueVersion);
-        }
+            var apps = Path.Combine(library, "steamapps");
+            if (!Directory.Exists(apps))
+                continue;
 
-        return null;
-    }
-
-    private static T GetDriveLauncherInstalls<T>(string jsonFile)
-    {
-        foreach (var drive in DriveInfo.GetDrives())
-        {
-            var launcher = $"{drive.Name}{jsonFile}";
-            if (!File.Exists(launcher)) continue;
-
-            Log.Debug("\"{Launcher}\" found in drive \"{DriveName}\"", launcher, drive.Name);
-            return JsonConvert.DeserializeObject<T>(File.ReadAllText(launcher));
-        }
-
-        return default;
-    }
-
-#pragma warning disable 649
-    private class LauncherInstalled
-    {
-        public Installation[] InstallationList;
-    }
-
-    private class Installation
-    {
-        public string InstallLocation;
-        public string AppName;
-        public string AppVersion;
-    }
-
-    private class RiotClientInstalls
-    {
-        [JsonProperty("associated_client", NullValueHandling = NullValueHandling.Ignore)]
-        public Dictionary<string, string> AssociatedClient;
-
-        [JsonProperty("patchlines", NullValueHandling = NullValueHandling.Ignore)]
-        public Dictionary<string, string> Patchlines;
-
-        [JsonProperty("rc_default", NullValueHandling = NullValueHandling.Ignore)]
-        public string RcDefault;
-
-        [JsonProperty("rc_live", NullValueHandling = NullValueHandling.Ignore)]
-        public string RcLive;
-    }
-
-    private class LauncherSettings
-    {
-        [JsonProperty("channel", NullValueHandling = NullValueHandling.Ignore)]
-        public string Channel;
-
-        [JsonProperty("customChannels", NullValueHandling = NullValueHandling.Ignore)]
-        public object[] CustomChannels;
-
-        [JsonProperty("deviceId", NullValueHandling = NullValueHandling.Ignore)]
-        public string DeviceId;
-
-        [JsonProperty("formatVersion", NullValueHandling = NullValueHandling.Ignore)]
-        public int FormatVersion;
-
-        [JsonProperty("locale", NullValueHandling = NullValueHandling.Ignore)]
-        public string Locale;
-
-        [JsonProperty("productLibraryDir", NullValueHandling = NullValueHandling.Ignore)]
-        public string ProductLibraryDir;
-    }
-#pragma warning restore 649
-
-    // https://stackoverflow.com/questions/54767662/finding-game-launcher-executables-in-directory-c-sharp/67679123#67679123
-    private static class SteamDetection
-    {
-        private static readonly List<AppInfo> _steamApps;
-
-        static SteamDetection()
-        {
-            _steamApps = GetSteamApps(GetSteamLibs());
-        }
-
-        public static AppInfo GetSteamGameById(int id) => _steamApps.FirstOrDefault(app => app.Id == id.ToString());
-
-        private static List<AppInfo> GetSteamApps(IEnumerable<string> steamLibs)
-        {
-            var apps = new List<AppInfo>();
-            foreach (var files in steamLibs
-                         .Select(lib => Path.Combine(lib, "SteamApps"))
-                         .Select(appMetaDataPath => Directory.Exists(appMetaDataPath) ? Directory.GetFiles(appMetaDataPath, "*.acf") : null)
-                         .Where(files => files != null))
+            foreach (var manifest in Directory.EnumerateFiles(apps, "appmanifest_*.acf", _folderOptions))
             {
-                apps.AddRange(files.Select(GetAppInfo).Where(appInfo => appInfo != null));
-            }
+                var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (key, value) in SteamFields(manifest))
+                    fields.TryAdd(key, value);
 
-            return apps;
-        }
-
-        private static AppInfo GetAppInfo(string appMetaFile)
-        {
-            var fileDataLines = File.ReadAllLines(appMetaFile);
-            var dic = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var line in fileDataLines)
-            {
-                var match = Regex.Match(line, @"\s*""(?<key>\w+)""\s+""(?<val>.*)""");
-                if (!match.Success) continue;
-                var key = match.Groups["key"].Value;
-                var val = match.Groups["val"].Value;
-                dic[key] = val;
-            }
-
-            if (!dic.TryGetValue("appid", out var appId) ||
-                !dic.TryGetValue("name", out var name) ||
-                !dic.TryGetValue("installDir", out var installDir)) return null;
-
-            var path = Path.GetDirectoryName(appMetaFile) ?? "";
-            var libGameRoot = Path.Combine(path, "common", installDir);
-
-            return Directory.Exists(libGameRoot) ? new AppInfo { Id = appId, Name = name, GameRoot = libGameRoot } : null;
-        }
-
-        private static List<string> GetSteamLibs()
-        {
-            var steamPath = GetSteamPath();
-            if (steamPath == null || !Directory.Exists(steamPath)) return new List<string>();
-            var libraries = new List<string> { steamPath };
-
-            var listFile = Path.Combine(steamPath, @"steamapps\libraryfolders.vdf");
-            if (!File.Exists(listFile)) return new List<string>();
-            var lines = File.ReadAllLines(listFile);
-            foreach (var line in lines)
-            {
-                var match = Regex.Match(line, @"""(?<path>\w:\\\\.*)""");
-                if (!match.Success) continue;
-                var path = match.Groups["path"].Value.Replace(@"\\", @"\");
-                if (Directory.Exists(path) && !libraries.Contains(path))
+                if (fields.TryGetValue("name", out var name) &&
+                    fields.TryGetValue("installdir", out var folder) &&
+                    int.TryParse(fields.GetValueOrDefault("appid"), out var id))
                 {
-                    libraries.Add(path);
+                    yield return new Install(name, Path.Combine(apps, "common", folder), id);
                 }
             }
-
-            return libraries;
-        }
-
-        private static string GetSteamPath() => (string) Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", ""); // Win64, we don't support Win32
-
-        public class AppInfo
-        {
-            public string Id { get; internal set; }
-            public string Name { get; internal set; }
-            public string GameRoot { get; internal set; }
-
-            public override string ToString()
-            {
-                return $"{Name} ({Id})";
-            }
         }
     }
+
+    private static IEnumerable<(string Key, string Value)> SteamFields(string path)
+    {
+        string[] lines;
+        try
+        {
+            lines = File.ReadAllLines(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Debug(ex, "Cannot read Steam manifest {Path}", path);
+            yield break;
+        }
+
+        foreach (var line in lines)
+        {
+            var match = SteamKeyValueRegex().Match(line);
+            if (match.Success)
+                yield return (match.Groups[1].Value, match.Groups[2].Value.Replace(@"\\", @"\"));
+        }
+    }
+
+    [GeneratedRegex(@"^\s*""(\w+)""\s+""(.*)""")]
+    private static partial Regex SteamKeyValueRegex();
 }

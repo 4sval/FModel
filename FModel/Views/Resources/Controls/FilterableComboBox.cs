@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CUE4Parse.UE4.Versions;
 
 namespace FModel.Views.Resources.Controls;
 
@@ -253,10 +254,7 @@ public class FilterableComboBox : ComboBox
         if (CurrentFilter.Length == 0)
             return true;
 
-        var text = value.ToString();
-        if (text?.StartsWith("GAME_", StringComparison.OrdinalIgnoreCase) == true)
-            text = text[5..];
-
+        var text = value is EGame game ? game.GetVersionLabel() : value.ToString();
         return text?.Contains(CurrentFilter, StringComparison.OrdinalIgnoreCase) == true;
     }
 
