@@ -10,9 +10,6 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using AdonisUI.Controls;
-using CUE4Parse_Conversion.Exporters;
-using CUE4Parse.UE4.Assets.Exports.Paper2D;
-using CUE4Parse_Conversion.Sounds;
 using CUE4Parse;
 using CUE4Parse.Compression;
 using CUE4Parse.Encryption.Aes;
@@ -27,8 +24,9 @@ using CUE4Parse.GameTypes.AshEchoes.FileProvider;
 using CUE4Parse.GameTypes.Borderlands3.Assets.Exports;
 using CUE4Parse.GameTypes.Borderlands4.Assets.Exports;
 using CUE4Parse.GameTypes.Borderlands4.Wwise;
-using CUE4Parse.GameTypes.Dawnwalker.Assets.Exports;
+using CUE4Parse.GameTypes.CinderCity.FileProvider;
 using CUE4Parse.GameTypes.DFHO.Assets.Objects;
+using CUE4Parse.GameTypes.Dawnwalker.Assets.Exports;
 using CUE4Parse.GameTypes.HonorOfKings.FileProvider;
 using CUE4Parse.GameTypes.KRD.Assets.Exports;
 using CUE4Parse.GameTypes.LegoBatman.Assets;
@@ -41,7 +39,6 @@ using CUE4Parse.GameTypes.Tencent.RocoKingdomWorld.Assets.Objects;
 using CUE4Parse.GameTypes.Theia.FileProvider;
 using CUE4Parse.GameTypes.WarnerBros.GothamKnights.Assets.Exports.Wwise;
 using CUE4Parse.MappingsProvider;
-using CUE4Parse.MappingsProvider.Jmap;
 using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.AssetRegistry;
 using CUE4Parse.UE4.Assets;
@@ -54,6 +51,7 @@ using CUE4Parse.UE4.Assets.Exports.GeometryCollection;
 using CUE4Parse.UE4.Assets.Exports.HairStrands;
 using CUE4Parse.UE4.Assets.Exports.Houdini;
 using CUE4Parse.UE4.Assets.Exports.Material;
+using CUE4Parse.UE4.Assets.Exports.Paper2D;
 using CUE4Parse.UE4.Assets.Exports.Sound;
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
 using CUE4Parse.UE4.Assets.Exports.Texture;
@@ -79,11 +77,15 @@ using CUE4Parse.UE4.Versions;
 using CUE4Parse.UE4.Wwise;
 using CUE4Parse.Utils;
 using CUE4Parse_Conversion.Dto;
+using CUE4Parse_Conversion.Exporters;
+using CUE4Parse_Conversion.Sounds;
 using EpicManifestParser;
 using EpicManifestParser.UE;
+using FModel.Api;
 using FModel.Creator;
 using FModel.Extensions;
 using FModel.Framework;
+using FModel.Integrations;
 using FModel.Services;
 using FModel.Settings;
 using FModel.Views;
@@ -103,7 +105,7 @@ namespace FModel.ViewModels;
 public class CUE4ParseViewModel : ViewModel
 {
     private ThreadWorkerViewModel _threadWorkerView => ApplicationService.ThreadWorkerView;
-    private ApiEndpointViewModel _apiEndpointView => ApplicationService.ApiEndpointView;
+    private ApiClient _api => ApplicationService.Api;
     private readonly Regex _fnLiveRegex = new(@"^FortniteGame[/\\]Content[/\\]Paks[/\\]",
         RegexOptions.Compiled | RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -141,6 +143,9 @@ public class CUE4ParseViewModel : ViewModel
 
         switch (gameDirectory)
         {
+            case var package when AndroidPackage.IsPackage(package):
+                Provider = new ApkFileProvider(package, versionContainer, pathComparer);
+                break;
             case Constants._FN_LIVE_TRIGGER:
             {
                 Provider = new StreamedFileProvider("FortniteLive", versionContainer, pathComparer);
@@ -160,10 +165,6 @@ public class CUE4ParseViewModel : ViewModel
                         new(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\StateOfDecay2\\Saved\\Paks"),
                         new(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\StateOfDecay2\\Saved\\DisabledPaks")
                     ], SearchOption.AllDirectories, versionContainer, pathComparer),
-                    GAME_eFootball => new DefaultFileProvider(new DirectoryInfo(gameDirectory),
-                    [
-                        new(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + "\\KONAMI\\eFootball\\ST\\Download")
-                    ], SearchOption.AllDirectories, versionContainer, pathComparer),
                     GAME_DeadByDaylight => new DefaultFileProvider(new DirectoryInfo(gameDirectory),
                     [
                         new(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\DeadByDaylight\\Saved\\PersistentDownloadDir\\DynamicContent")
@@ -174,6 +175,7 @@ public class CUE4ParseViewModel : ViewModel
                     GAME_LordOfMysteries => new LoMDefaultFileProvider(gameDirectory, SearchOption.AllDirectories, versionContainer, pathComparer),
                     GAME_ArcRaiders or GAME_Highguard or GAME_MARVELTokonFightingSouls => new TheiaFileProvider(gameDirectory, SearchOption.AllDirectories, versionContainer, pathComparer),
                     GAME_MarchofGiants => new MogFileProvider(gameDirectory, SearchOption.AllDirectories, versionContainer, pathComparer),
+                    GAME_CinderCity => new CinderCityFileProvider(gameDirectory, SearchOption.AllDirectories, versionContainer, pathComparer),
                     _ => new DefaultFileProvider(gameDirectory, SearchOption.AllDirectories, versionContainer, pathComparer)
                 };
 
@@ -201,7 +203,7 @@ public class CUE4ParseViewModel : ViewModel
             Provider.OnDemandOptions = new IoStoreOnDemandOptions
             {
                 ChunkHostUri = new Uri("https://egdownload.fastly-edge.com/", UriKind.Absolute),
-                ChunkCacheDirectory = new DirectoryInfo(CacheManager.ChunksDirectory),
+                ChunkCacheDirectory = new DirectoryInfo(CacheService.ChunksDirectory),
                 DownloaderClient = _chunkClient
             };
 
@@ -212,7 +214,7 @@ public class CUE4ParseViewModel : ViewModel
                     {
                         case "FortniteLive":
                         {
-                            var manifestInfo = _apiEndpointView.EpicApi.GetManifest(cancellationToken);
+                            var manifestInfo = _api.EpicApi.GetManifest(cancellationToken);
                             if (manifestInfo is null)
                             {
                                 throw new FileLoadException("Could not load latest Fortnite manifest, you may have to switch to your local installation.");
@@ -220,8 +222,8 @@ public class CUE4ParseViewModel : ViewModel
 
                             var manifestOptions = new ManifestParseOptions
                             {
-                                ChunkCacheDirectory = CacheManager.ChunksDirectory,
-                                ManifestCacheDirectory = CacheManager.ManifestsDirectory,
+                                ChunkCacheDirectory = CacheService.ChunksDirectory,
+                                ManifestCacheDirectory = CacheService.ManifestsDirectory,
                                 ChunkBaseUrl = "https://egdownload.fastly-edge.com/Builds/Fortnite/CloudDir/",
                                 Decompressor = Compression.Decompressor,
                                 Client = _chunkClient,
@@ -251,7 +253,7 @@ public class CUE4ParseViewModel : ViewModel
 
                             RegisterFortniteLiveArchives(p, manifest, cancellationToken);
 
-                            var manifests = _apiEndpointView.DillyApi.GetManifests(cancellationToken);
+                            var manifests = _api.DillyApi.GetManifests(cancellationToken);
                             var downloadUrl = manifests?.FirstOrDefault(x => x.AppName == "Fortnite_Studio")?.DownloadUrl;
                             if (string.IsNullOrWhiteSpace(downloadUrl))
                             {
@@ -272,7 +274,7 @@ public class CUE4ParseViewModel : ViewModel
                         }
                         case "ValorantLive":
                         {
-                            var manifest = _apiEndpointView.ValorantApi.GetManifest(cancellationToken);
+                            var manifest = _api.ValorantApi.GetManifest(cancellationToken);
                             if (manifest == null)
                             {
                                 throw new Exception("Could not load latest Valorant manifest, you may have to switch to your local installation.");
@@ -378,7 +380,7 @@ public class CUE4ParseViewModel : ViewModel
             // deprecated values
             if (endpoint.Url == "https://fortnitecentral.genxgames.gg/api/v1/aes") endpoint.Url = "https://uedb.dev/svc/api/v1/fortnite/aes";
 
-            var aes = _apiEndpointView.DynamicApi.GetAesKeys(cancellationToken, endpoint.Url, endpoint.Path);
+            var aes = _api.DynamicApi.GetAesKeys(cancellationToken, endpoint.Url, endpoint.Path);
             if (aes is not { IsValid: true }) return;
 
             UserSettings.Default.CurrentDir.AesKeys = aes;
@@ -389,7 +391,7 @@ public class CUE4ParseViewModel : ViewModel
     {
         await _threadWorkerView.Begin(cancellationToken =>
         {
-            var info = _apiEndpointView.FModelApi.GetNews(cancellationToken, Provider.ProjectName);
+            var info = _api.FModelApi.GetNews(cancellationToken, Provider.ProjectName);
             if (info == null) return;
 
             FLogger.Append(ELog.None, () =>
@@ -402,19 +404,9 @@ public class CUE4ParseViewModel : ViewModel
         });
     }
 
-    private ITypeMappingsProvider SelectMappingsProvider(string path)
-    {
-        if (path.EndsWith(".jmap.gz", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jmap", StringComparison.OrdinalIgnoreCase))
-        {
-            return new JmapTypeMappingsProvider(path);
-        }
-
-        return new FileUsmapTypeMappingsProvider(path, StringComparer.Ordinal);
-    }
-
     public void ApplyMappingFile(string path)
     {
-        var mappings = SelectMappingsProvider(path);
+        var mappings = MappingFile.CreateProvider(path);
         var endpoint = UserSettings.Default.CurrentDir.Endpoints[(int) EEndpointType.Mapping];
         Provider.MappingsContainer = mappings;
         endpoint.FilePath = path;
@@ -460,8 +452,8 @@ public class CUE4ParseViewModel : ViewModel
                 endpoint.Path = "$.mappings.ZStandard";
             }
 
-            var mappingsFolder = CacheManager.MappingsDirectory;
-            var mappings = _apiEndpointView.DynamicApi.GetMappings(CancellationToken.None, endpoint.Url, endpoint.Path);
+            var mappingsFolder = CacheService.MappingsDirectory;
+            var mappings = _api.DynamicApi.GetMappings(CancellationToken.None, endpoint.Url, endpoint.Path);
             if (mappings is { Length: > 0 })
             {
                 foreach (var mapping in mappings)
@@ -471,10 +463,10 @@ public class CUE4ParseViewModel : ViewModel
                     var mappingPath = Path.Combine(mappingsFolder, mapping.FileName);
                     if (force || !File.Exists(mappingPath) || new FileInfo(mappingPath).Length == 0)
                     {
-                        _apiEndpointView.DownloadFile(mapping.Url, mappingPath);
+                        _api.DownloadFile(mapping.Url, mappingPath);
                     }
 
-                    mappingsProvider = SelectMappingsProvider(mappingPath);
+                    mappingsProvider = MappingFile.CreateProvider(mappingPath);
                     break;
                 }
             }
@@ -485,7 +477,7 @@ public class CUE4ParseViewModel : ViewModel
                 if (latestUsmaps.Length > 0)
                 {
                     var latestUsmapInfo = latestUsmaps.OrderBy(f => f.LastWriteTime).Last();
-                    mappingsProvider = new FileUsmapTypeMappingsProvider(latestUsmapInfo.FullName, StringComparer.Ordinal);
+                    mappingsProvider = MappingFile.CreateProvider(latestUsmapInfo.FullName);
                     l = ELog.Warning;
                 }
             }
@@ -584,7 +576,7 @@ public class CUE4ParseViewModel : ViewModel
         if (!Provider.ProjectName.Equals("fortnitegame", StringComparison.OrdinalIgnoreCase) || HotfixedResourcesDone) return Task.CompletedTask;
         return Task.Run(() =>
         {
-            var hotfixes = ApplicationService.ApiEndpointView.DillyApi.GetHotfixes(CancellationToken.None, Provider.GetLanguageCode(UserSettings.Default.AssetLanguage));
+            var hotfixes = ApplicationService.Api.DillyApi.GetHotfixes(CancellationToken.None, Provider.GetLanguageCode(UserSettings.Default.AssetLanguage));
             if (hotfixes == null) return;
 
             Provider.Internationalization.Override(hotfixes);
@@ -825,6 +817,7 @@ public class CUE4ParseViewModel : ViewModel
                 break;
             }
             case "ebd" when Provider.Versions.Game is GAME_ArcRaiders:
+            case "pjson" or "Pjson" or "hact" or "pact" when Provider.Versions.Game is GAME_CinderCity:
             case "json":
             case "Json":
             {

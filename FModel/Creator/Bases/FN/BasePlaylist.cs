@@ -2,6 +2,7 @@ using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.i18N;
 using CUE4Parse.UE4.Objects.UObject;
+using FModel.Api;
 using FModel.Services;
 using FModel.ViewModels;
 using SkiaSharp;
@@ -10,7 +11,7 @@ namespace FModel.Creator.Bases.FN;
 
 public class BasePlaylist : UCreator
 {
-    private ApiEndpointViewModel _apiEndpointView => ApplicationService.ApiEndpointView;
+    private ApiClient _api => ApplicationService.Api;
     private SKBitmap _missionIcon;
 
     public BasePlaylist(UObject uObject, EIconStyle style) : base(uObject, style)
@@ -33,9 +34,9 @@ public class BasePlaylist : UCreator
         if (!Object.TryGetValue(out FName playlistName, "PlaylistName") || string.IsNullOrWhiteSpace(playlistName.Text))
             return;
 
-        var playlist = _apiEndpointView.FortniteApi.GetPlaylist(playlistName.Text);
+        var playlist = _api.FortniteApi.GetPlaylist(playlistName.Text);
         if (!playlist.IsSuccess || playlist.Data.Images is not { HasShowcase: true } ||
-            !_apiEndpointView.FortniteApi.TryGetBytes(playlist.Data.Images.Showcase, out var image))
+            !_api.FortniteApi.TryGetBytes(playlist.Data.Images.Showcase, out var image))
             return;
 
         Preview = Utils.GetBitmap(image).ResizeWithRatio(1024, 512);

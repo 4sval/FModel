@@ -1,0 +1,33 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using I = Newtonsoft.Json.JsonIgnoreAttribute;
+using J = Newtonsoft.Json.JsonPropertyAttribute;
+
+namespace FModel.Api.Models;
+
+[DebuggerDisplay("{" + nameof(Version) + "}")]
+public class AesResponse
+{
+    [I][J("version")] public string Version { get; private set; }
+    [J("mainKey")] public string MainKey { get; set; }
+    [J("dynamicKeys")] public List<DynamicKey> DynamicKeys { get; set; }
+
+    public AesResponse()
+    {
+        MainKey = string.Empty;
+        DynamicKeys = new List<DynamicKey>();
+    }
+
+    [I] public bool HasDynamicKeys => DynamicKeys is { Count: > 0 };
+    [I] public bool IsValid => MainKey.Length == 66 || HasDynamicKeys;
+}
+
+[DebuggerDisplay("{" + nameof(Key) + "}")]
+public class DynamicKey
+{
+    [J("name")] public string Name { get; set; }
+    [J("guid")] public string Guid { get; set; }
+    [J("key")] public string Key { get; set; }
+
+    [I] public bool IsValid => Guid.Length == 32 && Key.Length == 66;
+}

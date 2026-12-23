@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Versions;
+using FModel.Api.Models;
 using FModel.Framework;
-using FModel.ViewModels.ApiEndpoints.Models;
 
 namespace FModel.Settings;
 

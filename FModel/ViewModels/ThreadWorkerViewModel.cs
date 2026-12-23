@@ -113,6 +113,12 @@ public class ThreadWorkerViewModel : ViewModel
                                 FLogger.Link("→ link ←", Constants.VERSION_ISSUE_LINK, true);
                             });
                             break;
+                        case IoGlobalException:
+                            FLogger.Append(ELog.Error, () =>
+                            {
+                                FLogger.Text("Unable to load IoStore package due to missing global data. Both global.utoc and global.ucas files must be present in your game directory!", Constants.WHITE, true);
+                            });
+                            break;
                         default:
                             FLogger.Append(e);
                             break;

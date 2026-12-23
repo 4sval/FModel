@@ -7,10 +7,11 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
 using CUE4Parse.FileProvider.Objects;
+using FModel.Api;
+using FModel.Api.Models;
 using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
-using FModel.ViewModels.ApiEndpoints.Models;
 using FModel.Views.Resources.Controls;
 using K4os.Compression.LZ4;
 using K4os.Compression.LZ4.Streams;
@@ -23,7 +24,7 @@ public class BackupManagerViewModel : ViewModel
     public const uint FBKP_MAGIC = 0x504B4246;
 
     private ThreadWorkerViewModel _threadWorkerView => ApplicationService.ThreadWorkerView;
-    private ApiEndpointViewModel _apiEndpointView => ApplicationService.ApiEndpointView;
+    private ApiClient _api => ApplicationService.Api;
     private ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
     private readonly string _gameName;
 
@@ -48,7 +49,7 @@ public class BackupManagerViewModel : ViewModel
     {
         await _threadWorkerView.Begin(cancellationToken =>
         {
-            var backups = _apiEndpointView.DillyApi.GetBackups(cancellationToken);
+            var backups = _api.DillyApi.GetBackups(cancellationToken);
             if (backups == null) return;
 
             Application.Current.Dispatcher.Invoke(() =>
@@ -93,7 +94,7 @@ public class BackupManagerViewModel : ViewModel
         await _threadWorkerView.Begin(_ =>
         {
             var fullPath = Path.Combine(UserSettings.Default.BackupsDirectory, SelectedBackup.FileName);
-            _apiEndpointView.DownloadFile(SelectedBackup.Url, fullPath);
+            _api.DownloadFile(SelectedBackup.Url, fullPath);
             SaveCheck(fullPath, SelectedBackup.FileName, "downloaded", "download");
         });
     }

@@ -4,15 +4,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.Lua.unluac;
 using FModel.Extensions;
 using FModel.Extensions.Themes;
-using FModel.Framework;
+using FModel.Integrations;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels;
@@ -102,7 +100,7 @@ public partial class SettingsView
 
     private void OnBrowseDirectories(object sender, RoutedEventArgs e)
     {
-        if (TryBrowse(out var path)) UserSettings.Default.GameDirectory = path;
+        if (GamePathDialog.Browse(this) is { } path) UserSettings.Default.GameDirectory = path;
     }
 
     private void OnBrowseRawData(object sender, RoutedEventArgs e)
@@ -136,8 +134,8 @@ public partial class SettingsView
         var openFileDialog = new OpenFileDialog
         {
             Title = "Select a mapping file",
-            InitialDirectory = Directory.Exists(mappingsDirectory) ? mappingsDirectory : CacheManager.MappingsDirectory,
-            Filter = "USMAP Files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
+            InitialDirectory = Directory.Exists(mappingsDirectory) ? mappingsDirectory : CacheService.MappingsDirectory,
+            Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
         };
 
         if (!openFileDialog.ShowDialog().GetValueOrDefault())
@@ -156,66 +154,19 @@ public partial class SettingsView
 
     private async void OnGenerateMapping(object sender, RoutedEventArgs e)
     {
-        if (_settingsView.IsGeneratingMapping || !_settingsView.CanGenerateMapping || _settingsView.MappingEndpoint?.Overwrite != true)
-            return;
+        await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, BrowseGameBinary);
+    }
 
-        var directory = UserSettings.Default.CurrentDir;
-        var archiveDirectory = directory.GameDirectory;
-        var mappingsDirectory = UserSettings.Default.MappingsDirectory;
-        var game = directory.UeVersion;
-        var compression = _settingsView.SelectedMappingCompression;
-        _settingsView.IsGeneratingMapping = true;
-
-        try
+    private string BrowseGameBinary(string archiveDirectory)
+    {
+        var openFileDialog = new OpenFileDialog
         {
-            string executable;
-            try
-            {
-                executable = await Task.Run(() => StaticMappingGenerator.FindShippingExe(archiveDirectory));
-            }
-            catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                Log.Warning("Could not locate the shipping executable automatically. {Reason}", ex.Message);
-                var openFileDialog = new OpenFileDialog
-                {
-                    Title = "Select Unreal Engine shipping executable (.exe)",
-                    InitialDirectory = Directory.Exists(archiveDirectory) ? archiveDirectory : string.Empty,
-                    Filter = "Executables (*.exe)|*.exe"
-                };
+            Title = "Select Unreal Engine executable or Android library",
+            InitialDirectory = Directory.Exists(archiveDirectory) ? archiveDirectory : string.Empty,
+            Filter = "Unreal Engine binaries (*.exe, *.so)|*.exe;*.so|Windows executables (*.exe)|*.exe|Android libraries (*.so)|*.so"
+        };
 
-                if (openFileDialog.ShowDialog(this) != true)
-                    return;
-
-                executable = openFileDialog.FileName;
-            }
-
-            var gameDisplayName = _applicationView.CUE4Parse.Provider.GameDisplayName;
-            var path = await Task.Run(() => StaticMappingGenerator.Generate(executable, mappingsDirectory, game, compression, gameDisplayName));
-
-            if (ReferenceEquals(directory, UserSettings.Default.CurrentDir))
-                _applicationView.CUE4Parse.ApplyMappingFile(path);
-
-            var mappingType = compression == EUsmapCompressionMethod.None ? "mapping" : $"{compression} mapping";
-            Log.Information("Generated {MappingType} from {Executable} at {Path}", mappingType, executable, path);
-            FLogger.Append(ELog.Information, () =>
-            {
-                FLogger.Text($"Generated {mappingType} ", Constants.WHITE);
-                FLogger.Link(Path.GetFileName(path), path, true);
-            });
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to generate a static mapping for {ArchiveDirectory}", archiveDirectory);
-            FLogger.Append(ELog.Error, () =>
-            {
-                FLogger.Text("Failed to generate mapping. See: ", Constants.WHITE);
-                FLogger.Link("→ link ←", Constants.MAPPING_ISSUE_LINK, true);
-            });
-        }
-        finally
-        {
-            _settingsView.IsGeneratingMapping = false;
-        }
+        return openFileDialog.ShowDialog(this) == true ? openFileDialog.FileName : null;
     }
 
     private bool TryBrowse(out string path)

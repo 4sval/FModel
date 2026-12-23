@@ -6,10 +6,11 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Data;
 using CUE4Parse.Utils;
+using FModel.Api;
+using FModel.Api.Models;
 using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
-using FModel.ViewModels.ApiEndpoints.Models;
 using FModel.ViewModels.Commands;
 using FModel.Views.Resources.Converters;
 
@@ -17,7 +18,7 @@ namespace FModel.ViewModels;
 
 public partial class UpdateViewModel : ViewModel
 {
-    private ApiEndpointViewModel _apiEndpointView => ApplicationService.ApiEndpointView;
+    private ApiClient _api => ApplicationService.Api;
 
     private RemindMeCommand _remindMeCommand;
     public RemindMeCommand RemindMeCommand => _remindMeCommand ??= new RemindMeCommand(this);
@@ -39,7 +40,7 @@ public partial class UpdateViewModel : ViewModel
 
     public async Task LoadAsync()
     {
-        var commits = await _apiEndpointView.GitHubApi.GetCommitHistoryAsync();
+        var commits = await _api.GitHubApi.GetCommitHistoryAsync();
         if (commits == null || commits.Length == 0)
             return;
 
@@ -98,7 +99,7 @@ public partial class UpdateViewModel : ViewModel
             {
                 try
                 {
-                    var author = await _apiEndpointView.GitHubApi.GetUserAsync(username);
+                    var author = await _api.GitHubApi.GetUserAsync(username);
                     if (author != null)
                         authorCache[username] = author;
                 }
@@ -125,7 +126,7 @@ public partial class UpdateViewModel : ViewModel
     {
         return Task.Run(async () =>
         {
-            var qa = await _apiEndpointView.GitHubApi.GetReleaseAsync("qa");
+            var qa = await _api.GitHubApi.GetReleaseAsync("qa");
             var assets = qa.Assets.OrderByDescending(x => x.CreatedAt).ToList();
 
             for (var i = 0; i < assets.Count; i++)
@@ -159,7 +160,8 @@ public partial class UpdateViewModel : ViewModel
 
     public void DownloadLatest()
     {
-        Commits.FirstOrDefault(x => x.IsDownloadable && x.Asset.IsLatest)?.Download();
+        if (Commits.FirstOrDefault(x => x.IsDownloadable && x.Asset.IsLatest) is { } latest)
+            UpdateService.Download(latest);
     }
 
     [GeneratedRegex(@"Co-authored-by:\s*(.+?)\s*<(.+?)>", RegexOptions.IgnoreCase | RegexOptions.Multiline, "en-US")]
