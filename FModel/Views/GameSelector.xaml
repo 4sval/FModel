@@ -627,6 +627,12 @@
                         </StackPanel>
                     </Button>
                     <Button Background="#472F30" Click="OnClear" Width="144" ToolTip="Remove missing or all profiles">
+                        <Button.ContextMenu>
+                            <ContextMenu Placement="Top">
+                                <MenuItem Header="Remove unavailable profiles" Click="OnClearUnavailable" />
+                                <MenuItem Header="Remove all profiles" Click="OnClearAll" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource TrashIcon}" Width="14" Height="14" Fill="White"
                                     Stretch="Uniform" Margin="0,0,9,0" />

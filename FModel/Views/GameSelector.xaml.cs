@@ -614,61 +614,73 @@ public partial class GameSelector
         }
     }
 
-    private bool Confirm(string message)
-    {
-        var dialog = new Adonis.MessageBoxModel
-        {
-            Text = message + "\nGame files will stay on disk.",
-            Caption = "Game Selector",
-            Icon = Adonis.MessageBoxImage.Question,
-            Buttons = Adonis.MessageBoxButtons.YesNo(),
-            IsSoundEnabled = false
-        };
-        Adonis.MessageBox.Show(this, dialog);
-        return dialog.Result == Adonis.MessageBoxResult.Yes;
-    }
-
     private void OnRemove(object sender, RoutedEventArgs e)
     {
         var game = sender == RemoveProfile ? _editing : (GameProfileViewModel) ((Button) sender).DataContext;
-        if (!game.CanRemove || !Confirm($"Remove the profile for {game.Name}?"))
-            return;
-
-        _model.RemoveProfile(game);
-        Refresh();
-        SaveLibrary();
+        if (game.CanRemove)
+        {
+            ConfirmRemoval([game]);
+        }
     }
 
     private void OnClear(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu
-        {
-            PlacementTarget = (Button) sender,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Top
-        };
-
-        var missing = new MenuItem { Header = "Remove unavailable profiles" };
-        var all = new MenuItem { Header = "Remove all profiles" };
-        missing.Click += (_, _) => ClearProfiles(true);
-        all.Click += (_, _) => ClearProfiles(false);
-        menu.Items.Add(missing);
-        menu.Items.Add(all);
-        menu.IsOpen = true;
+        var button = (Button) sender;
+        button.ContextMenu.PlacementTarget = button;
+        button.ContextMenu.IsOpen = true;
     }
 
-    private void ClearProfiles(bool missingOnly)
+    private void OnClearAll(object sender, RoutedEventArgs e)
     {
-        var games = _model.Games
-            .Where(game => game.CanRemove && (!missingOnly || !GameDiscoveryService.IsGameDirectoryAvailable(game.Directory)))
-            .ToArray();
+        var games = _model.Games.Where(game => game.CanRemove).ToArray();
+        ConfirmRemoval(games);
+    }
 
+    private async void OnClearUnavailable(object sender, RoutedEventArgs e)
+    {
+        var games = _model.Games.Where(game => game.CanRemove).ToArray();
+        IsEnabled = false;
+        try
+        {
+            games = await Task.Run(() => games.Where(game => !GameDiscoveryService.IsGameDirectoryAvailable(game.Directory)).ToArray());
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+
+        if (!_lifetime.IsCancellationRequested)
+            ConfirmRemoval(games, unavailable: true);
+    }
+
+    private void ConfirmRemoval(GameProfileViewModel[] games, bool unavailable = false)
+    {
         if (games.Length == 0)
         {
             Notice.Text = "No matching profiles.";
             return;
         }
 
-        if (!Confirm($"Remove {games.Length} game profile(s)?"))
+        var message = (games.Length, unavailable) switch
+        {
+            (1, true) => $"Remove the unavailable profile for {games[0].Name}?",
+            (1, false) => $"Remove the profile for {games[0].Name}?",
+            (_, true) => $"Remove {games.Length} unavailable game profiles?",
+            _ => $"Remove all {games.Length} game profiles?"
+        };
+
+        var dialog = new Adonis.MessageBoxModel
+        {
+            Caption = "Game Selector",
+            Text = message + "\nGame files will stay on disk.",
+            Icon = Adonis.MessageBoxImage.Question,
+            Buttons = [Adonis.MessageBoxButtons.Yes("Remove"), Adonis.MessageBoxButtons.Cancel()],
+            IsSoundEnabled = false
+        };
+
+        dialog.SetDefaultButton(Adonis.MessageBoxResult.Cancel);
+        Adonis.MessageBox.Show(this, dialog);
+        if (dialog.Result != Adonis.MessageBoxResult.Yes)
             return;
 
         foreach (var game in games)
