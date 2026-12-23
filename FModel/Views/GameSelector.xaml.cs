@@ -428,11 +428,8 @@ public partial class GameSelector
 
     private void OnMapping(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Unreal mappings|*.usmap|All files|*.*" };
-        if (dialog.ShowDialog(this) == true)
-        {
-            Current.Mapping = dialog.FileName;
-        }
+        if (SettingsView.BrowseMappingFile(this) is { } path)
+            Current.Mapping = path;
     }
 
     private async void OnGenerateMapping(object sender, RoutedEventArgs e)
@@ -461,10 +458,12 @@ public partial class GameSelector
             if (result == null || _lifetime.IsCancellationRequested)
                 return;
 
-            if (game.Directory == path && game.Version == version && game.Mapping == previous)
+            if (game == Current && game.Directory == path && game.Version == version && game.Mapping == previous)
             {
                 game.Mapping = result;
                 Notice.Text = $"Generated {Path.GetFileName(result)}";
+                if (_editing != null && _editing.Directory == path && _editing.Version == version)
+                    SaveGeneratedMapping(game, result);
             }
             else
             {
@@ -482,6 +481,28 @@ public partial class GameSelector
             Editor.IsEnabled = Search.IsEnabled = true;
             Games.IsEnabled = Actions.IsEnabled = _draft == null;
             UpdateEditorActions();
+        }
+    }
+
+    private void SaveGeneratedMapping(GameProfileViewModel edit, string path)
+    {
+        _editing.SaveMapping(path);
+        edit.AcceptMapping(path);
+        SaveLibrary();
+
+        var current = UserSettings.Default.CurrentDir;
+        if (!_editing.IsCurrent || current?.GameDirectory != edit.Directory || current.UeVersion != edit.Version)
+            return;
+
+        try
+        {
+            var app = ApplicationService.ApplicationView;
+            app.CUE4Parse.ApplyMappingFile(path);
+            app.RefreshAssetResolution();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unable to apply generated mapping {Path}", path);
         }
     }
 

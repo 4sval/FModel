@@ -130,24 +130,16 @@ public partial class SettingsView
 
     private void OnBrowseMappings(object sender, RoutedEventArgs e)
     {
-        var mappingsDirectory = UserSettings.Default.MappingsDirectory;
-        var openFileDialog = new OpenFileDialog
-        {
-            Title = "Select a mapping file",
-            InitialDirectory = Directory.Exists(mappingsDirectory) ? mappingsDirectory : CacheService.MappingsDirectory,
-            Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
-        };
-
-        if (!openFileDialog.ShowDialog().GetValueOrDefault())
+        if (BrowseMappingFile(this) is not { } path)
             return;
 
         try
         {
-            _applicationView.CUE4Parse.ApplyMappingFile(openFileDialog.FileName);
+            _applicationView.CUE4Parse.ApplyMappingFile(path);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to load mapping file {Path}", openFileDialog.FileName);
+            Log.Error(ex, "Failed to load mapping file {Path}", path);
             FLogger.Append(ELog.Error, () => FLogger.Text($"Failed to load mapping file: {ex.Message}", Constants.WHITE, true));
         }
     }
@@ -155,6 +147,19 @@ public partial class SettingsView
     private async void OnGenerateMapping(object sender, RoutedEventArgs e)
     {
         await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, path => BrowseGameBinary(this, path));
+    }
+
+    public static string BrowseMappingFile(Window owner)
+    {
+        var mappingsDirectory = UserSettings.Default.MappingsDirectory;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select a mapping file",
+            InitialDirectory = Directory.Exists(mappingsDirectory) ? mappingsDirectory : CacheService.MappingsDirectory,
+            Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
+        };
+
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
 
     public static string BrowseGameBinary(Window owner, string archiveDirectory)

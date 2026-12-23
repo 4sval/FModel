@@ -26,7 +26,7 @@ public sealed class GameProfileViewModel : ViewModel
     private readonly record struct ProfileFields(string Name, string Directory, EGame Version, string IconPath, string Aes, string Mapping);
 
     private readonly GameSettings _original;
-    private readonly ProfileFields _saved;
+    private ProfileFields _saved;
     private ProfileFields Fields => new(Name, Directory, Version, IconPath, Aes, Mapping);
 
     public bool IsNew => _original == null;
@@ -180,6 +180,19 @@ public sealed class GameProfileViewModel : ViewModel
 
     public GameProfileViewModel EditCopy() => new(_original) { Summary = Summary };
 
+    public void SaveMapping(string path)
+    {
+        _original.SaveMapping(path);
+        AcceptMapping(path);
+    }
+
+    public void AcceptMapping(string path)
+    {
+        _saved = _saved with { Mapping = path };
+        ClearValidationErrors(nameof(Mapping));
+        Mapping = path;
+    }
+
     public bool Validate(bool directoryInUse)
     {
         SetError(nameof(Name), string.IsNullOrWhiteSpace(Name) ? "Enter a game name." : null);
@@ -238,12 +251,8 @@ public sealed class GameProfileViewModel : ViewModel
             result.Endpoints = [.. result.Endpoints];
             var index = (int) EEndpointType.Mapping;
             var old = result.Endpoints[index];
-            result.Endpoints[index] = new EndpointSettings(old.Url, old.Path)
-            {
-                IsValid = old.IsValid,
-                FilePath = Mapping.Trim(),
-                Overwrite = !string.IsNullOrWhiteSpace(Mapping)
-            };
+            result.Endpoints[index] = new EndpointSettings(old.Url, old.Path) { IsValid = old.IsValid };
+            result.SaveMapping(Mapping.Trim());
         }
 
         return result;

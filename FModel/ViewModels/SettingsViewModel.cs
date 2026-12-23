@@ -192,7 +192,10 @@ public class SettingsViewModel : ViewModel
                 return;
 
             if (ReferenceEquals(directory, UserSettings.Default.CurrentDir))
+            {
                 cue4Parse.ApplyMappingFile(path);
+                UserSettings.Save();
+            }
 
             var mappingType = compression == EUsmapCompressionMethod.None ? "mapping" : $"{compression} mapping";
             FLogger.Append(ELog.Information, () =>

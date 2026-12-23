@@ -406,11 +406,13 @@ public class CUE4ParseViewModel : ViewModel
 
     public void ApplyMappingFile(string path)
     {
-        var mappings = MappingFile.CreateProvider(path);
-        var endpoint = UserSettings.Default.CurrentDir.Endpoints[(int) EEndpointType.Mapping];
-        Provider.MappingsContainer = mappings;
-        endpoint.FilePath = path;
-        endpoint.Overwrite = true;
+        LoadMappingFile(path);
+        UserSettings.Default.CurrentDir.SaveMapping(path);
+    }
+
+    private void LoadMappingFile(string path)
+    {
+        Provider.MappingsContainer = MappingFile.CreateProvider(path);
         _appliedLocalMappingPath = path;
         LogLoadedMappings(ELog.Information);
     }
@@ -428,7 +430,7 @@ public class CUE4ParseViewModel : ViewModel
         var endpoint = UserSettings.Default.CurrentDir.Endpoints[(int) EEndpointType.Mapping];
         if (GetLocalMappingPath(endpoint) is { } path)
         {
-            ApplyMappingFile(path);
+            LoadMappingFile(path);
             return Task.CompletedTask;
         }
 

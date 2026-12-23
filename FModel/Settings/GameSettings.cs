@@ -146,6 +146,13 @@ public class GameSettings : ViewModel, ICloneable
         set => SetProperty(ref _unluacOpCodeMap, value);
     }
 
+    public void SaveMapping(string path)
+    {
+        var mapping = Endpoints[(int) EEndpointType.Mapping];
+        mapping.FilePath = path;
+        mapping.Overwrite = !string.IsNullOrWhiteSpace(path);
+    }
+
     private bool Equals(GameSettings other)
     {
         return GameDirectory == other.GameDirectory && UeVersion == other.UeVersion;
