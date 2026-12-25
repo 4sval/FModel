@@ -78,6 +78,7 @@ public class ExportSessionViewModel : ViewModel
     }
 
     public ExportOptionsViewModel Options { get; } = new();
+    public SmartSyncViewModel Sync { get; } = new();
 
     public bool IsRunning
     {

@@ -546,6 +546,199 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
+
+            <TabItem Header="Sync" adonisExtensions:LayerExtension.Layer="2" DataContext="{Binding Sync}">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Profile Selector Toolbar -->
+                    <Grid Grid.Row="0" Margin="0 0 0 6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="Profile" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                  IsEnabled="{Binding IsIdle, Mode=OneWay}" DisplayMemberPath="Name" />
+                        <Button Grid.Column="4" Click="OnNewSyncProfileClick" ToolTip="New Sync Profile" Padding="4"
+                                IsEnabled="{Binding IsIdle, Mode=OneWay}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                            <Viewbox Width="16" Height="16">
+                                <Canvas Width="24" Height="24">
+                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource AddIcon}" />
+                                </Canvas>
+                            </Viewbox>
+                        </Button>
+                        <Button Grid.Column="6" Click="OnDeleteSyncProfileClick" ToolTip="Delete Sync Profile" Padding="4"
+                                IsEnabled="{Binding CanRunActions, Mode=OneWay}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                            <Viewbox Width="16" Height="16">
+                                <Canvas Width="24" Height="24">
+                                    <Path Fill="#EF5350" Data="{StaticResource TrashIcon}" />
+                                </Canvas>
+                            </Viewbox>
+                        </Button>
+                    </Grid>
+
+                    <!-- Profile Settings -->
+                    <Grid Grid.Row="1" Margin="0 0 0 6" IsEnabled="{Binding IsIdle, Mode=OneWay}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="4" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="4" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="105" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Profile Name" VerticalAlignment="Center" FontSize="11.5" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding ProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Output Folder" VerticalAlignment="Center" FontSize="11.5" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Grid.Row="2" Grid.Column="3" Content="..." MinWidth="28" Click="OnBrowseSyncOutputClick" />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Folder Filter" VerticalAlignment="Center" FontSize="11.5"
+                                   ToolTip="Optional VFS prefix (e.g. Game/Content/UI). Blank = whole game." />
+                        <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding FolderFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Optional VFS prefix (e.g. Game/Content/UI). Blank = whole game." />
+                    </Grid>
+
+                    <!-- Scope + Asset Types + Toggles -->
+                    <Grid Grid.Row="2" Margin="0 0 0 6" IsEnabled="{Binding IsIdle, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.1*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="0.9*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1.2*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <Separator Style="{StaticResource CustomSeparator}" Tag="ARCHIVE FOLDERS" Margin="0 0 0 4" />
+                            <ScrollViewer MaxHeight="74" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ArchiveFolderOptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding DisplayLabel, Mode=OneWay}" IsChecked="{Binding IsIncluded, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <Separator Style="{StaticResource CustomSeparator}" Tag="TYPES" Margin="0 0 0 4" />
+                            <UniformGrid Columns="2">
+                                <CheckBox Content="Textures" IsChecked="{Binding ExportTextures, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                                <CheckBox Content="Meshes" IsChecked="{Binding ExportMeshes, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                                <CheckBox Content="Audio" IsChecked="{Binding ExportAudio, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                                <CheckBox Content="Anims" IsChecked="{Binding ExportAnimations, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                                <CheckBox Content="JSON" IsChecked="{Binding ExportProperties, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                                <CheckBox Content="Raw" IsChecked="{Binding ExportRaw, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                            </UniformGrid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="4">
+                            <Separator Style="{StaticResource CustomSeparator}" Tag="OPTIONS" Margin="0 0 0 4" />
+                            <CheckBox Content="Isolate changes in PatchDiff_*/" IsChecked="{Binding IsolatePatchFolder, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                            <CheckBox Content="Delete removed files (1:1)" IsChecked="{Binding DeleteRemovedFiles, Mode=TwoWay}" Margin="0 1" FontSize="11" />
+                            <CheckBox Content="Adopt: exclude newer patch paks" IsChecked="{Binding ExcludeNewerArchivesOnSeed, Mode=TwoWay}" Margin="0 1" FontSize="11"
+                                      ToolTip="When adopting an existing export folder, leave newer patch archives pending so Sync exports ONLY that patch." />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Action Bar + Native Diff Counters -->
+                    <Grid Grid.Row="3" Margin="0 2 0 6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0" Content="Check Diff" Padding="10 4" IsEnabled="{Binding CanRunActions, Mode=OneWay}" Click="OnSyncCheckDiffClick" />
+                        <Button Grid.Column="2" Content="Sync" Padding="14 4" Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}"
+                                IsEnabled="{Binding CanRunActions, Mode=OneWay}" Click="OnSyncRunClick" />
+                        <Button Grid.Column="4" Content="Cancel" Padding="10 4" IsEnabled="{Binding IsBusy, Mode=OneWay}" Click="OnSyncCancelClick" />
+
+                        <Button Grid.Column="6" Content="Adopt Existing Folder" Padding="8 4" IsEnabled="{Binding CanRunActions, Mode=OneWay}" Click="OnSyncAdoptClick"
+                                ToolTip="Build a baseline from an already-exported folder without re-exporting unchanged files." />
+                        <Button Grid.Column="8" Content="Diff Report" Padding="8 4" IsEnabled="{Binding CanExportReport, Mode=OneWay}" Click="OnSyncExportReportClick" />
+                    </Grid>
+
+                    <!-- Compact Native Counter Strip -->
+                    <Border Grid.Row="4" Padding="8 5" Margin="0 0 0 6" CornerRadius="3"
+                            Background="{DynamicResource {x:Static adonisUi:Brushes.Layer1BackgroundBrush}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ManifestBanner, Mode=OneWay}" FontSize="11"
+                                       Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Margin="0 3 0 0">
+                                <TextBlock FontSize="11.5" Margin="0 0 14 0">
+                                    <Run Text="Unchanged: " Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                                    <Run Text="{Binding UnchangedCountText, Mode=OneWay}" FontWeight="SemiBold" />
+                                </TextBlock>
+                                <TextBlock FontSize="11.5" Margin="0 0 14 0">
+                                    <Run Text="New: " Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                                    <Run Text="{Binding AddedCountText, Mode=OneWay}" FontWeight="SemiBold" Foreground="#66BB6A" />
+                                </TextBlock>
+                                <TextBlock FontSize="11.5" Margin="0 0 14 0">
+                                    <Run Text="Modified: " Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                                    <Run Text="{Binding ModifiedCountText, Mode=OneWay}" FontWeight="SemiBold" Foreground="#FFA726" />
+                                </TextBlock>
+                                <TextBlock FontSize="11.5">
+                                    <Run Text="Deleted: " Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                                    <Run Text="{Binding DeletedCountText, Mode=OneWay}" FontWeight="SemiBold" Foreground="#EF5350" />
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Diff Preview List -->
+                    <ListView Grid.Row="5" ItemsSource="{Binding PreviewRows}" Margin="0 0 0 6"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Type" Width="46" DisplayMemberBinding="{Binding Badge}" />
+                                <GridViewColumn Header="Asset Path" Width="320" DisplayMemberBinding="{Binding Path}" />
+                                <GridViewColumn Header="Size / Delta" Width="135" DisplayMemberBinding="{Binding SizeDelta}" />
+                                <GridViewColumn Header="Archive" Width="120" DisplayMemberBinding="{Binding Archive}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <!-- Native 5px Progress + Status -->
+                    <StackPanel Grid.Row="6">
+                        <ProgressBar Height="5" Maximum="1" Value="{Binding ProgressValue, Mode=OneWay}"
+                                     IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" Margin="0 0 0 4" />
+                        <TextBlock Text="{Binding StatusMessage, Mode=OneWay}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding TelemetryText, Mode=OneWay}" FontSize="10.5"
+                                   Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <Border Grid.Row="3"

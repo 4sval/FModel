@@ -6,6 +6,7 @@ using System.Windows.Media;
 using FModel.Extensions;
 using FModel.Services;
 using FModel.Settings;
+using FModel.Views;
 using FModel.ViewModels;
 
 namespace FModel.Views.Resources.Controls.ContextMenus;
@@ -38,6 +39,16 @@ public partial class FolderContextMenuDictionary
             menu.DataContext = treeView.DataContext;
             menu.Tag = new[] { treeView.SelectedItem }.ToList();
         }
+    }
+
+    private void OnTrackInSyncProfileClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { CommandParameter: IEnumerable<object> list } || list.FirstOrDefault() is not TreeItem folder)
+            return;
+
+        ExportSessionViewModel.Instance.Sync.CreateProfile($"{folder.Header}", folder.PathAtThisPoint);
+        var win = Helper.GetWindow<ExportSessionWindow>("Export Session", () => new ExportSessionWindow(2).Show());
+        win.FocusSyncTab();
     }
 
     private void OnFavoriteDirectoryClick(object sender, RoutedEventArgs e)

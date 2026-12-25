@@ -3,14 +3,24 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using FModel.ViewModels;
+using Ookii.Dialogs.Wpf;
 
 namespace FModel.Views;
 
 public partial class ExportSessionWindow
 {
-    public ExportSessionWindow()
+    public ExportSessionWindow(int initialTabIndex = 0)
     {
         InitializeComponent();
+        ExportSessionViewModel.Instance.Sync.EnsureInitialized();
+        if (initialTabIndex >= 0 && initialTabIndex < Tabs.Items.Count)
+            Tabs.SelectedIndex = initialTabIndex;
+    }
+
+    public void FocusSyncTab()
+    {
+        ExportSessionViewModel.Instance.Sync.EnsureInitialized();
+        Tabs.SelectedIndex = 2;
     }
 
     private async void OnExportClick(object sender, RoutedEventArgs e)
@@ -73,4 +83,38 @@ public partial class ExportSessionWindow
             //
         }
     }
+
+    private void OnNewSyncProfileClick(object sender, RoutedEventArgs e)
+        => ExportSessionViewModel.Instance.Sync.CreateProfile();
+
+    private void OnDeleteSyncProfileClick(object sender, RoutedEventArgs e)
+        => ExportSessionViewModel.Instance.Sync.DeleteSelectedProfile();
+
+    private void OnBrowseSyncOutputClick(object sender, RoutedEventArgs e)
+    {
+        var sync = ExportSessionViewModel.Instance.Sync;
+        var dialog = new VistaFolderBrowserDialog
+        {
+            SelectedPath = sync.OutputDirectory,
+            UseDescriptionForTitle = true,
+            Description = "Select sync output directory"
+        };
+        if (dialog.ShowDialog(this) == true)
+            sync.OutputDirectory = dialog.SelectedPath;
+    }
+
+    private async void OnSyncCheckDiffClick(object sender, RoutedEventArgs e)
+        => await ExportSessionViewModel.Instance.Sync.CheckDiffAsync();
+
+    private async void OnSyncRunClick(object sender, RoutedEventArgs e)
+        => await ExportSessionViewModel.Instance.Sync.SyncNowAsync();
+
+    private void OnSyncCancelClick(object sender, RoutedEventArgs e)
+        => ExportSessionViewModel.Instance.Sync.Cancel();
+
+    private async void OnSyncAdoptClick(object sender, RoutedEventArgs e)
+        => await ExportSessionViewModel.Instance.Sync.AdoptExistingFolderAsync();
+
+    private void OnSyncExportReportClick(object sender, RoutedEventArgs e)
+        => ExportSessionViewModel.Instance.Sync.ExportDiffReport();
 }
