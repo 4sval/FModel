@@ -48,22 +48,36 @@
                  Text="{Binding OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button Grid.Row="0" Grid.Column="4" Content="..." MinWidth="28" Click="OnBrowseOutputDirectory" />
 
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="Export Immediately" VerticalAlignment="Center" Margin="0 8 0 0"
-                   Visibility="{Binding ShowExportImmediatelyOption, Converter={StaticResource BoolToVisibilityConverter}}" />
-        <Grid Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Margin="0 8 0 0"
+        <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Margin="0 8 0 0"
               Visibility="{Binding ShowExportImmediatelyOption, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <CheckBox Grid.Column="0"
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Export Immediately" VerticalAlignment="Center" />
+            <CheckBox Grid.Row="0" Grid.Column="2"
                       IsChecked="{Binding ExportImmediately, Mode=TwoWay}"
                       Content="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={x:Static converters:BoolToToggleConverter.Instance}}"
                       Style="{DynamicResource {x:Static adonisUi:Styles.ToggleSwitch}}" />
-            <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="5 0 0 0" FontSize="11"
+            <TextBlock Grid.Row="0" Grid.Column="3" VerticalAlignment="Center" Margin="6 0 0 0" FontSize="11"
                        Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}"
-                       Text="Start exporting automatically after all selected assets have been queued." />
+                       Text="Start exporting automatically after all selected assets have been queued." TextTrimming="CharacterEllipsis" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Stream Bulk Exports" VerticalAlignment="Center" Margin="0 6 0 0" />
+            <CheckBox Grid.Row="1" Grid.Column="2" Margin="0 6 0 0"
+                      IsChecked="{Binding UseStreamingBulkExport, Mode=TwoWay}"
+                      Content="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={x:Static converters:BoolToToggleConverter.Instance}}"
+                      Style="{DynamicResource {x:Static adonisUi:Styles.ToggleSwitch}}" />
+            <TextBlock Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Margin="6 6 0 0" FontSize="11"
+                       Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}"
+                       Text="Stream large folder exports directly to disk across CPU cores to avoid high RAM usage." TextTrimming="CharacterEllipsis" />
         </Grid>
 
         <Separator Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5" Style="{StaticResource CustomSeparator}" Tag="MESH" Margin="0 10 0 10" />

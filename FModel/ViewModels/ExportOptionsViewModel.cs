@@ -54,6 +54,12 @@ public class ExportOptionsViewModel : ViewModel
         set => SetProperty(ref field, value);
     }
 
+    public bool UseStreamingBulkExport
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
     public IEnumerable<EMeshFormat> MeshFormats { get; } = Enum.GetValues<EMeshFormat>();
     public EMeshFormat SelectedMeshFormat
     {
@@ -233,6 +239,7 @@ public class ExportOptionsViewModel : ViewModel
         TgaRleCompression = UserSettings.Default.TgaRleCompression;
         ExportAllTextureMips = UserSettings.Default.ExportAllTextureMips;
         ExportImmediately = UserSettings.Default.ExportImmediately;
+        UseStreamingBulkExport = UserSettings.Default.UseStreamingBulkExport;
 
         OverrideOptions = false;
         FeedbackMessage = "Reset to defaults";
@@ -259,6 +266,7 @@ public class ExportOptionsViewModel : ViewModel
         UserSettings.Default.TgaRleCompression = TgaRleCompression;
         UserSettings.Default.ExportAllTextureMips = ExportAllTextureMips;
         UserSettings.Default.ExportImmediately = ExportImmediately;
+        UserSettings.Default.UseStreamingBulkExport = UseStreamingBulkExport;
         UserSettings.Save();
 
         SnooperViewModel.Instance.Dispose();

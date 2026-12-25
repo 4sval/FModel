@@ -121,20 +121,91 @@ public class RightClickMenuCommand : ViewModelCommand<ApplicationViewModel>
             if (string.IsNullOrEmpty(dirType))
                 return;
 
-            Action<TreeItem> folderAction = bulktype switch
-            {
-                EBulkType.Raw => folder => contextViewModel.CUE4Parse.ExportFolder(cancellationToken, folder),
-                _ => folder => contextViewModel.CUE4Parse.ExtractFolder(cancellationToken, folder, bulktype | EBulkType.Auto),
-            };
+            var supportsStreaming = bulktype is not EBulkType.Code;
+            var totalFolderAssets = folders.Sum(StreamingExportService.CountFolderAssets);
+            var useStreaming = supportsStreaming &&
+                               UserSettings.Default.UseStreamingBulkExport &&
+                               folders.Length > 0 &&
+                               (UserSettings.Default.ExportImmediately || totalFolderAssets > 250);
 
-            foreach (var folder in folders)
+            if (useStreaming)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var queuedBefore = ExportSessionViewModel.Instance.Session.TotalQueued;
-                folderAction(folder);
+                var streamer = new StreamingExportService(contextViewModel.CUE4Parse);
+                var exportBaseDir = bulktype is EBulkType.Properties
+                    ? UserSettings.Default.PropertiesDirectory
+                    : bulktype is EBulkType.Audio
+                        ? UserSettings.Default.AudioDirectory
+                        : UserSettings.Default.ModelDirectory;
 
-                var path = Path.Combine(dirType, UserSettings.Default.KeepDirectoryStructure ? folder.PathAtThisPoint : folder.PathAtThisPoint.SubstringAfterLast('/')).Replace('\\', '/');
-                LogExport(contextViewModel, folder.PathAtThisPoint, path, dirType, filetype, queuedBefore);
+                foreach (var folder in folders)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var folderCount = StreamingExportService.CountFolderAssets(folder);
+                    var streamOptions = new StreamingExportOptions
+                    {
+                        BulkTypes = bulktype,
+                        OutputDirectory = exportBaseDir,
+                        PropertiesDirectory = UserSettings.Default.PropertiesDirectory,
+                        AudioDirectory = UserSettings.Default.AudioDirectory,
+                        ExportOptions = UserSettings.GetExportOptions(),
+                        TotalExpectedCount = folderCount
+                    };
+
+                    var progress = new Progress<StreamingExportProgress>(p =>
+                    {
+                        contextViewModel.Status.UpdateStatusLabel(
+                            $"Streaming {p.Processed:N0}/{p.TotalExpected:N0} ({p.ExportedFiles:N0} {filetype} | {p.ItemsPerSecond:F0}/s | {p.WorkingSetMb:F0} MB)",
+                            "Exporting");
+                    });
+
+                    var summary = streamer.RunAsync(
+                        StreamingExportService.EnumerateFolderAssets(folder),
+                        streamOptions,
+                        null,
+                        progress,
+                        cancellationToken).GetAwaiter().GetResult();
+
+                    var path = Path.Combine(exportBaseDir, UserSettings.Default.KeepDirectoryStructure ? folder.PathAtThisPoint : folder.PathAtThisPoint.SubstringAfterLast('/')).Replace('\\', '/');
+                    if (summary.ExportedFiles > 0)
+                    {
+                        FLogger.Append(ELog.Information, () =>
+                        {
+                            FLogger.Text($"Streamed {summary.ExportedFiles:N0} {filetype} ({summary.ExportedAssets:N0} assets in {summary.Elapsed.TotalSeconds:F1}s) from ", Constants.WHITE);
+                            FLogger.Link(folder.PathAtThisPoint, Path.Exists(path) ? path : exportBaseDir, true);
+                        });
+                    }
+                    else if (summary.FailedAssets == 0)
+                    {
+                        FLogger.Append(ELog.Warning, () =>
+                        {
+                            FLogger.Text($"Failed to find any {filetype} in {folder.PathAtThisPoint}", Constants.WHITE, true);
+                        });
+                    }
+
+                    if (summary.FailedAssets > 0)
+                    {
+                        FLogger.Append(ELog.Error, () =>
+                            FLogger.Text($"Failed to export {summary.FailedAssets:N0} {filetype} from {folder.PathAtThisPoint}", Constants.WHITE, true));
+                    }
+                }
+            }
+            else
+            {
+                Action<TreeItem> folderAction = bulktype switch
+                {
+                    EBulkType.Raw => folder => contextViewModel.CUE4Parse.ExportFolder(cancellationToken, folder),
+                    _ => folder => contextViewModel.CUE4Parse.ExtractFolder(cancellationToken, folder, bulktype | EBulkType.Auto),
+                };
+
+                foreach (var folder in folders)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var queuedBefore = ExportSessionViewModel.Instance.Session.TotalQueued;
+                    folderAction(folder);
+
+                    var path = Path.Combine(dirType, UserSettings.Default.KeepDirectoryStructure ? folder.PathAtThisPoint : folder.PathAtThisPoint.SubstringAfterLast('/')).Replace('\\', '/');
+                    LogExport(contextViewModel, folder.PathAtThisPoint, path, dirType, filetype, queuedBefore);
+                }
             }
 
             Action<GameFile, EBulkType> fileAction = bulktype switch
