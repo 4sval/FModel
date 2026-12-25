@@ -372,6 +372,13 @@ public partial class MainWindow
     private void OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (!_applicationView.Status.IsReady || sender is not ListBox listBox) return;
+        if (listBox.SelectedItem is FileItem { IsFolder: true } folder)
+        {
+            _applicationView.CUE4Parse.GameDirectory.ToggleFolder(folder);
+            e.Handled = true;
+            return;
+        }
+
         UserSettings.Default.LoadingMode = ELoadingMode.Multiple;
         _applicationView.LoadingModes.LoadCommand.Execute(listBox.SelectedItems);
     }
@@ -423,6 +430,14 @@ public partial class MainWindow
             return;
 
         _applicationView.RightClickMenuCommand.Execute(new object[] { trigger, exportable });
+    }
+
+    private void OnArchiveSortHeaderClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string column })
+        {
+            _applicationView.CUE4Parse.GameDirectory.ToggleSortColumn(column);
+        }
     }
 
     private CustomPopupPlacement[] OnQueueToastCustomPopupPlacement(Size popupSize, Size targetSize, Point offset)

@@ -715,4 +715,25 @@ public sealed class UserSettings : ViewModel
         get => _exportImmediately;
         set => SetProperty(ref _exportImmediately, value);
     }
+
+    private EArchiveSortMode _archiveSortMode = EArchiveSortMode.NameAscending;
+    public EArchiveSortMode ArchiveSortMode
+    {
+        get => _archiveSortMode;
+        set => SetProperty(ref _archiveSortMode, value);
+    }
+
+    private bool _useStreamingBulkExport = true;
+    public bool UseStreamingBulkExport
+    {
+        get => _useStreamingBulkExport;
+        set => SetProperty(ref _useStreamingBulkExport, value);
+    }
+
+    private int _streamingExportConcurrency;
+    public int StreamingExportConcurrency
+    {
+        get => _streamingExportConcurrency;
+        set => SetProperty(ref _streamingExportConcurrency, Math.Max(0, value));
+    }
 }

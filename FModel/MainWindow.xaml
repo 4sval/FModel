@@ -269,15 +269,39 @@
                             <Grid DockPanel.Dock="Top" Grid.IsSharedSizeScope="True">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
                                 <Separator Grid.Row="0" Style="{StaticResource CustomSeparator}" Tag="GAME ARCHIVES" />
-                                <ListBox Grid.Row="1" x:Name="DirectoryFilesListBox" Style="{StaticResource DirectoryFilesListBox}" MouseDoubleClick="OnMouseDoubleClick" />
-                                <Separator Grid.Row="2" Style="{StaticResource CustomSeparator}" Tag="INFORMATION" />
-                                <StackPanel Grid.Row="3" Orientation="Vertical" Margin="0 0 0 5">
+                                <Grid Grid.Row="1" Margin="4 0 18 4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="75" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Button Grid.Column="0" HorizontalAlignment="Left" Padding="4 2" FontSize="11" FontWeight="SemiBold"
+                                            Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                            Content="{Binding CUE4Parse.GameDirectory.NameHeaderLabel}"
+                                            Tag="Name" Click="OnArchiveSortHeaderClick"
+                                            ToolTip="Click to sort archives by Name (A–Z / Z–A)" />
+                                    <Button Grid.Column="1" HorizontalAlignment="Right" Padding="4 2" FontSize="11" FontWeight="SemiBold"
+                                            Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                            Content="{Binding CUE4Parse.GameDirectory.FilesHeaderLabel}"
+                                            Tag="Files" Click="OnArchiveSortHeaderClick"
+                                            ToolTip="Click to sort archives by File Count" />
+                                    <Button Grid.Column="2" HorizontalAlignment="Right" Padding="4 2" FontSize="11" FontWeight="SemiBold"
+                                            Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                            Content="{Binding CUE4Parse.GameDirectory.SizeHeaderLabel}"
+                                            Tag="Size" Click="OnArchiveSortHeaderClick"
+                                            ToolTip="Click to sort archives by Size" />
+                                </Grid>
+                                <ListBox Grid.Row="2" x:Name="DirectoryFilesListBox" Style="{StaticResource DirectoryFilesListBox}" MouseDoubleClick="OnMouseDoubleClick" />
+                                <Separator Grid.Row="3" Style="{StaticResource CustomSeparator}" Tag="INFORMATION" />
+                                <StackPanel Grid.Row="4" Orientation="Vertical" Margin="0 0 0 5">
                                     <Grid HorizontalAlignment="Stretch">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />

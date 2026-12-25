@@ -67,6 +67,22 @@ public enum ELoadingMode
     AllButPatched,
 }
 
+public enum EArchiveSortMode
+{
+    [Description("Name (A–Z)")]
+    NameAscending,
+    [Description("Name (Z–A)")]
+    NameDescending,
+    [Description("Size (Largest)")]
+    SizeDescending,
+    [Description("Size (Smallest)")]
+    SizeAscending,
+    [Description("Files (Most)")]
+    FileCountDescending,
+    [Description("Files (Fewest)")]
+    FileCountAscending,
+}
+
 public enum ECompressedAudio
 {
     [Description("Play the decompressed data")]

@@ -100,7 +100,7 @@
     </Style>
 
     <Style x:Key="DirectoryFilesListBox" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
-        <Setter Property="ItemsSource" Value="{Binding CUE4Parse.GameDirectory.DirectoryFilesView, IsAsync=True}" />
+        <Setter Property="ItemsSource" Value="{Binding CUE4Parse.GameDirectory.VisibleItems}" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
@@ -113,6 +113,7 @@
                 <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                     <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                    <Setter Property="ToolTip" Value="{Binding RelativePath}" />
                 </Style>
             </Setter.Value>
         </Setter>
@@ -121,25 +122,48 @@
                 <DataTemplate>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="110" />
                             <ColumnDefinition Width="75" />
                         </Grid.ColumnDefinitions>
 
-                        <Image x:Name="ListImage" Source="/FModel;component/Resources/archive.png"
-                               Width="16" Height="16" HorizontalAlignment="Center" Margin="0 0 4 0"
-                               RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock Grid.Column="1" HorizontalAlignment="Left" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="2"
+                        <Grid Grid.Column="0" Margin="{Binding IndentMargin}" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="FolderChevron" Grid.Column="0"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                          Content="{Binding FolderChevron, Mode=OneWay}"
+                                          Width="16" Height="16" Margin="0 0 2 0"
+                                          FontSize="11" Focusable="False" Cursor="Hand"
+                                          Visibility="Collapsed"
+                                          Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent" SnapsToDevicePixels="True">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Image x:Name="ListImage" Grid.Column="1" Source="/FModel;component/Resources/archive.png"
+                                   Width="16" Height="16" HorizontalAlignment="Center" Margin="0 0 5 0"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock x:Name="ItemNameText" Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                       Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <TextBlock Grid.Column="1"
                                    Margin="10 0 0 0"
                                    HorizontalAlignment="Right"
-                                   VerticalAlignment="Bottom"
+                                   VerticalAlignment="Center"
                                    FontSize="11"
                                    Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}"
-                                   Text="{Binding FileCount, StringFormat={}{0:N0} files}" />
+                                   Text="{Binding CountDisplay, Mode=OneWay}" />
                         <TextBlock x:Name="LengthText"
-                                   Grid.Column="3" HorizontalAlignment="Right" Text="{Binding Length, Converter={x:Static converters:SizeToStringConverter.Instance}}"
+                                   Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   Text="{Binding Length, Converter={x:Static converters:SizeToStringConverter.Instance}}"
                                    Margin="10 0 0 0" />
                     </Grid>
                     <DataTemplate.Triggers>
@@ -152,6 +176,11 @@
                         <DataTrigger Binding="{Binding IsLooseFilesContainer}" Value="True">
                             <Setter TargetName="LengthText" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="ListImage" Property="Source" Value="/FModel;component/Resources/asset.png" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                            <Setter TargetName="FolderChevron" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="ListImage" Property="Source" Value="{StaticResource TreeFolderClosedImage}" />
+                            <Setter TargetName="ItemNameText" Property="FontWeight" Value="SemiBold" />
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>

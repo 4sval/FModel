@@ -115,25 +115,31 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
 
     private void FilterDirectoryFilesToDisplay(CancellationToken cancellationToken, IEnumerable<FileItem> directoryFiles)
     {
-        HashSet<string> filter;
+        HashSet<string> filterByPath = null;
+        HashSet<string> filterByName = null;
         var includeLooseFiles = false;
-        if (directoryFiles == null) filter = null;
-        else
+        if (directoryFiles != null)
         {
-            filter = [];
-            foreach (var directoryFile in directoryFiles)
+            filterByPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            filterByName = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in directoryFiles)
             {
-                if (!directoryFile.IsEnabled) continue;
-                if (directoryFile.IsLooseFilesContainer)
+                foreach (var directoryFile in item.EnumerateDescendantArchives())
                 {
-                    includeLooseFiles = true;
-                    continue;
+                    if (!directoryFile.IsEnabled) continue;
+                    if (directoryFile.IsLooseFilesContainer)
+                    {
+                        includeLooseFiles = true;
+                        continue;
+                    }
+                    if (!string.IsNullOrEmpty(directoryFile.FullPath))
+                        filterByPath.Add(directoryFile.FullPath);
+                    filterByName.Add(directoryFile.Name);
                 }
-                filter.Add(directoryFile.Name);
             }
         }
 
-        var hasFilter = filter != null && filter.Count != 0;
+        var hasFilter = filterByName != null && filterByName.Count != 0;
         var hasSelection = hasFilter || includeLooseFiles;
         var entries = new List<GameFile>();
 
@@ -144,7 +150,10 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
 
             if (hasSelection)
             {
-                if (asset is VfsEntry entry && filter.Contains(entry.Vfs.Name))
+                if (asset is VfsEntry entry &&
+                    (!string.IsNullOrEmpty(entry.Vfs.Path) && filterByPath is { Count: > 0 }
+                        ? filterByPath.Contains(entry.Vfs.Path)
+                        : filterByName != null && filterByName.Contains(entry.Vfs.Name)))
                 {
                     entries.Add(asset);
                 }
