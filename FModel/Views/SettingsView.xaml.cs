@@ -112,11 +112,10 @@ public partial class SettingsView
 
     public static string BrowseMappingFile(Window owner)
     {
-        var mappingsDirectory = UserSettings.Default.MappingsDirectory;
         var dialog = new OpenFileDialog
         {
             Title = "Select a mapping file",
-            InitialDirectory = Directory.Exists(mappingsDirectory) ? mappingsDirectory : CacheService.MappingsDirectory,
+            InitialDirectory = Directory.CreateDirectory(UserSettings.Default.MappingsDirectory).FullName,
             Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
         };
 

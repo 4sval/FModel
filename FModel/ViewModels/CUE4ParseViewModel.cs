@@ -454,7 +454,7 @@ public class CUE4ParseViewModel : ViewModel
                 endpoint.Path = "$.mappings.ZStandard";
             }
 
-            var mappingsFolder = CacheService.MappingsDirectory;
+            var mappingsFolder = Directory.CreateDirectory(UserSettings.Default.MappingsDirectory).FullName;
             var mappings = _api.DynamicApi.GetMappings(CancellationToken.None, endpoint.Url, endpoint.Path);
             if (mappings is { Length: > 0 })
             {

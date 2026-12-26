@@ -93,8 +93,8 @@ public sealed class UserSettings : OutputDirectorySettings
 
     [JsonIgnore] public string BackupsDirectory => Path.Combine(OutputDirectory, "Backups");
     [JsonIgnore] public string LogsDirectory => Path.Combine(OutputDirectory, "Logs");
+    [JsonIgnore] public string MappingsDirectory => Path.Combine(OutputDirectory, "Mappings");
     [JsonIgnore] public string CacheDirectory => Path.Combine(OutputDirectory, ".data");
-    [JsonIgnore] public string MappingsDirectory => Path.Combine(CacheDirectory, "mappings");
 
     private string _gameDirectory = string.Empty;
     public string GameDirectory
