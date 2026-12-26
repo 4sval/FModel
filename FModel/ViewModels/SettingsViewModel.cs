@@ -25,13 +25,6 @@ public class SettingsViewModel : ViewModel
 {
     private readonly DiscordService _discordService = DiscordService.Instance;
 
-    private bool _useCustomOutputFolders;
-    public bool UseCustomOutputFolders
-    {
-        get => _useCustomOutputFolders;
-        set => SetProperty(ref _useCustomOutputFolders, value);
-    }
-
     private EGame _selectedUeGame;
     public EGame SelectedUeGame
     {

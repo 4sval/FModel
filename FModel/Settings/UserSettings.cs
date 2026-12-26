@@ -17,7 +17,7 @@ using Newtonsoft.Json;
 
 namespace FModel.Settings;
 
-public sealed class UserSettings : ViewModel
+public sealed class UserSettings : OutputDirectorySettings
 {
     public static UserSettings Default { get; set; }
 #if DEBUG
@@ -75,7 +75,10 @@ public sealed class UserSettings : ViewModel
             Default.TgaRleCompression,
             Default.IncludeDisabledMeshSections,
             Default.AnimatedTextureExportFormat
-        );
+        )
+        {
+            Directories = Default.GetExportDirectories()
+        };
     }
 
     private bool _showChangelog = true;
@@ -88,60 +91,10 @@ public sealed class UserSettings : ViewModel
     public Rect? MainWindowBounds { get; set; }
     public bool MainWindowMaximized { get; set; }
 
-    private string _outputDirectory;
-    public string OutputDirectory
-    {
-        get => _outputDirectory;
-        set => SetProperty(ref _outputDirectory, value);
-    }
-
-    [JsonIgnore] public string ExportsDirectory => Path.Combine(OutputDirectory, "Exports");
     [JsonIgnore] public string BackupsDirectory => Path.Combine(OutputDirectory, "Backups");
     [JsonIgnore] public string LogsDirectory => Path.Combine(OutputDirectory, "Logs");
     [JsonIgnore] public string MappingsDirectory => Path.Combine(OutputDirectory, "Mappings");
     [JsonIgnore] public string CacheDirectory => Path.Combine(OutputDirectory, ".data");
-
-    private string _rawDataDirectory;
-    public string RawDataDirectory
-    {
-        get => _rawDataDirectory;
-        set => SetProperty(ref _rawDataDirectory, value);
-    }
-
-    private string _propertiesDirectory;
-    public string PropertiesDirectory
-    {
-        get => _propertiesDirectory;
-        set => SetProperty(ref _propertiesDirectory, value);
-    }
-
-    private string _textureDirectory;
-    public string TextureDirectory
-    {
-        get => _textureDirectory;
-        set => SetProperty(ref _textureDirectory, value);
-    }
-
-    private string _audioDirectory;
-    public string AudioDirectory
-    {
-        get => _audioDirectory;
-        set => SetProperty(ref _audioDirectory, value);
-    }
-
-    private string _codeDirectory;
-    public string CodeDirectory
-    {
-        get => _codeDirectory;
-        set => SetProperty(ref _codeDirectory, value);
-    }
-
-    private string _modelDirectory;
-    public string ModelDirectory
-    {
-        get => _modelDirectory;
-        set => SetProperty(ref _modelDirectory, value);
-    }
 
     private string _gameDirectory = string.Empty;
     public string GameDirectory

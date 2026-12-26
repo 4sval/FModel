@@ -443,7 +443,7 @@ public class TabItem : ViewModel
             return;
 
         image.Encode(UserSettings.GetExportOptions());
-        var path = Path.Combine(UserSettings.Default.TextureDirectory, UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", image.ExportName).Replace('\\', '/');
+        var path = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.TextureDirectory, UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", image.ExportName).Replace('\\', '/');
 
         Directory.CreateDirectory(path.SubstringBeforeLast('/'));
 
@@ -468,7 +468,7 @@ public class TabItem : ViewModel
     public void SaveProperty(bool updateUi)
     {
         var fileName = Path.ChangeExtension(Entry.Name, ".json");
-        var directory = Path.Combine(UserSettings.Default.PropertiesDirectory,
+        var directory = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.PropertiesDirectory,
             UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", fileName).Replace('\\', '/');
 
         Directory.CreateDirectory(directory.SubstringBeforeLast('/'));
@@ -479,7 +479,7 @@ public class TabItem : ViewModel
     public void SaveDecompiled(bool updateUi)
     {
         var fileName = Path.ChangeExtension(Entry.Name, ".cpp");
-        var directory = Path.Combine(UserSettings.Default.PropertiesDirectory,
+        var directory = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.CodeDirectory,
             UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", fileName).Replace('\\', '/');
 
         Directory.CreateDirectory(directory.SubstringBeforeLast('/'));

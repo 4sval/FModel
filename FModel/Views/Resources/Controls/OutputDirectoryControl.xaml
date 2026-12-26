@@ -1,0 +1,64 @@
+<UserControl x:Class="FModel.Views.Resources.Controls.OutputDirectoryControl" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+            <ColumnDefinition Width="10" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="5" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="5" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="Output Directory *" VerticalAlignment="Center" Margin="0 0 0 5" />
+        <TextBox x:Name="OutputPath" Grid.Row="0" Grid.Column="2" IsReadOnly="True" Text="{Binding OutputDirectory, Mode=OneWay}" Margin="0 0 0 5" />
+        <Button Grid.Row="0" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseOutput" Margin="0 0 0 5" />
+
+        <CheckBox x:Name="CustomFolders" Grid.Row="0" Grid.Column="6" Margin="5 0 0 5" ToolTip="Customize the directory of more output folders" />
+        <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="7" HorizontalAlignment="Right" Visibility="{Binding IsChecked, ElementName=CustomFolders, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="{Binding ActualWidth, ElementName=OutputPath}" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Raw Data *" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" FontStyle="Italic" Margin="0 0 0 5" />
+            <TextBox Grid.Row="0" Grid.Column="2" IsReadOnly="True" Text="{Binding RawDataDirectory, Mode=OneWay}" HorizontalAlignment="Stretch" Margin="0 0 0 5" />
+            <Button Grid.Row="0" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseRawData" Margin="0 0 0 5" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Properties *" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" FontStyle="Italic" Margin="0 0 0 5" />
+            <TextBox Grid.Row="1" Grid.Column="2" IsReadOnly="True" Text="{Binding PropertiesDirectory, Mode=OneWay}" HorizontalAlignment="Stretch" Margin="0 0 0 5" />
+            <Button Grid.Row="1" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseProperties" Margin="0 0 0 5" />
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="Models *" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" FontStyle="Italic" Margin="0 0 0 5" />
+            <TextBox Grid.Row="5" Grid.Column="2" IsReadOnly="True" Text="{Binding ModelDirectory, Mode=OneWay}" HorizontalAlignment="Stretch" Margin="0 0 0 5" />
+            <Button Grid.Row="5" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseModel" Margin="0 0 0 5" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Texture *" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" FontStyle="Italic" Margin="0 0 0 5" />
+            <TextBox Grid.Row="2" Grid.Column="2" IsReadOnly="True" Text="{Binding TextureDirectory, Mode=OneWay}" HorizontalAlignment="Stretch" Margin="0 0 0 5" />
+            <Button Grid.Row="2" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseTexture" Margin="0 0 0 5" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Audio *" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" FontStyle="Italic" Margin="0 0 0 5" />
+            <TextBox Grid.Row="3" Grid.Column="2" IsReadOnly="True" Text="{Binding AudioDirectory, Mode=OneWay}" HorizontalAlignment="Stretch" Margin="0 0 0 5" />
+            <Button Grid.Row="3" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseAudio" Margin="0 0 0 5" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Code *" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" FontStyle="Italic" Margin="0 0 0 5" />
+            <TextBox Grid.Row="4" Grid.Column="2" IsReadOnly="True" Text="{Binding CodeDirectory, Mode=OneWay}" HorizontalAlignment="Stretch" Margin="0 0 0 5" />
+            <Button Grid.Row="4" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseCode" Margin="0 0 0 5" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1149,7 +1149,7 @@ public class CUE4ParseViewModel : ViewModel
                     continue;
                 }
                 var fileName = Path.ChangeExtension(category, ".json");
-                var directory = Path.Combine(UserSettings.Default.PropertiesDirectory,
+                var directory = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.PropertiesDirectory,
                     UserSettings.Default.KeepDirectoryStructure ? entry.Directory : "", entry.Name, fileName).Replace('\\', '/');
 
                 Directory.CreateDirectory(directory.SubstringBeforeLast('/'));
@@ -1380,7 +1380,7 @@ public class CUE4ParseViewModel : ViewModel
                 if (saveTextures)
                 {
                     var fileName = sourceFile.SubstringAfterLast('/');
-                    var path = Path.Combine(UserSettings.Default.TextureDirectory,
+                    var path = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.TextureDirectory,
                         UserSettings.Default.KeepDirectoryStructure ? TabControl.SelectedTab.Entry.Directory : "", fileName!).Replace('\\', '/');
 
                     Directory.CreateDirectory(path.SubstringBeforeLast('/'));
@@ -1780,7 +1780,7 @@ public class CUE4ParseViewModel : ViewModel
         if (fullPath.StartsWith('/')) fullPath = fullPath[1..];
         var extLower = ext.ToLowerInvariant();
         var baseFilePath = UserSettings.Default.KeepDirectoryStructure ? fullPath : fullPath.SubstringAfterLast('/');
-        var combinedPath = Path.Combine(UserSettings.Default.AudioDirectory, baseFilePath);
+        var combinedPath = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.AudioDirectory, baseFilePath);
         var savedAudioPath = Path.ChangeExtension(combinedPath, extLower).Replace('\\', '/');
 
         if (saveAudio)

@@ -17,7 +17,6 @@ using FModel.ViewModels;
 using FModel.Views.Resources.Controls;
 using ICSharpCode.AvalonEdit;
 using Microsoft.Win32;
-using Ookii.Dialogs.Wpf;
 using Serilog;
 
 namespace FModel.Views;
@@ -74,7 +73,8 @@ public partial class SettingsView
         _applicationView.CUE4Parse.Provider.Versions.Platform = UserSettings.Default.CurrentDir.TexturePlatform;
 
         UserSettings.Save();
-        ExportSessionViewModel.Instance.Options.ResetToUserDefaults();
+        var options = ExportSessionViewModel.Instance.Options;
+        if (!options.OverrideOptions) options.ResetToUserDefaults();
         _applicationView.RefreshAssetResolution();
     }
 
@@ -84,48 +84,9 @@ public partial class SettingsView
             e.Cancel = true;
     }
 
-    private void OnBrowseOutput(object sender, RoutedEventArgs e)
-    {
-        if (!TryBrowse(out var path)) return;
-        UserSettings.Default.OutputDirectory = path;
-        if (_applicationView.SettingsView.UseCustomOutputFolders) return;
-
-        path = UserSettings.Default.ExportsDirectory;
-        UserSettings.Default.RawDataDirectory = path;
-        UserSettings.Default.PropertiesDirectory = path;
-        UserSettings.Default.TextureDirectory = path;
-        UserSettings.Default.AudioDirectory = path;
-        UserSettings.Default.CodeDirectory = path;
-    }
-
     private void OnBrowseDirectories(object sender, RoutedEventArgs e)
     {
         if (GamePathDialog.Browse(this, UserSettings.Default.GameDirectory) is { } path) UserSettings.Default.GameDirectory = path;
-    }
-
-    private void OnBrowseRawData(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.RawDataDirectory = path;
-    }
-
-    private void OnBrowseProperties(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.PropertiesDirectory = path;
-    }
-
-    private void OnBrowseTexture(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.TextureDirectory = path;
-    }
-
-    private void OnBrowseAudio(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.AudioDirectory = path;
-    }
-
-    private void OnBrowseModels(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.ModelDirectory = path;
     }
 
     private void OnBrowseMappings(object sender, RoutedEventArgs e)
@@ -172,19 +133,6 @@ public partial class SettingsView
         };
 
         return openFileDialog.ShowDialog(owner) == true ? openFileDialog.FileName : null;
-    }
-
-    private bool TryBrowse(out string path)
-    {
-        var folderBrowser = new VistaFolderBrowserDialog { ShowNewFolderButton = false };
-        if (folderBrowser.ShowDialog() == true)
-        {
-            path = folderBrowser.SelectedPath;
-            return true;
-        }
-
-        path = string.Empty;
-        return false;
     }
 
     private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
