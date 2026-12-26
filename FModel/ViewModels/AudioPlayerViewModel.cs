@@ -228,10 +228,11 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
                 return;
 
             PlayedFile = new AudioFile(SelectedAudioFile, _waveSource);
-            Spectrum = new SpectrumProvider(_waveSource.WaveFormat.Channels, _waveSource.WaveFormat.SampleRate, FftSize.Fft4096);
+            var spectrum = new SpectrumProvider(_waveSource.WaveFormat.Channels, _waveSource.WaveFormat.SampleRate, FftSize.Fft4096);
+            Spectrum = spectrum;
 
             var notificationSource = new SingleBlockNotificationStream(_waveSource.ToSampleSource());
-            notificationSource.SingleBlockRead += (s, a) => Spectrum.Add(a.Left, a.Right);
+            notificationSource.SingleBlockRead += (s, a) => spectrum.Add(a.Left, a.Right);
             _waveSource = notificationSource.ToWaveSource(16);
 
             RaiseSourceEvent(ESourceEventType.Loading);
@@ -543,11 +544,15 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
             RaiseSourcePropertyChangedEvent(ESourceProperty.PlaybackState, PlayedFile.PlaybackState);
         }
 
-        if (Spectrum != null && PlayedFile.PlaybackState == PlaybackState.Playing)
+        if (Spectrum is { } spectrum && PlayedFile.PlaybackState == PlaybackState.Playing)
         {
-            FftData = new float[4096+4];
-            Spectrum.GetFftData(FftData);
-            RaiseSourcePropertyChangedEvent(ESourceProperty.FftData, FftData);
+            var data = new float[(int) spectrum.FftSize];
+            spectrum.GetFftData(data);
+            if (spectrum != Spectrum)
+                return;
+
+            FftData = data;
+            RaiseSourcePropertyChangedEvent(ESourceProperty.FftData, data);
         }
     }
 
