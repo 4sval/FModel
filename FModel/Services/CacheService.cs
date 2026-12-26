@@ -18,14 +18,10 @@ public static class CacheService
     public static string ManifestsDirectory =>
         Directory.CreateDirectory(Path.Combine(DataDirectory, "manifests")).FullName;
 
-    public static string MappingsDirectory =>
-        Directory.CreateDirectory(Path.Combine(DataDirectory, "mappings")).FullName;
-
     public static void EnsureDirectories()
     {
         _ = ChunksDirectory;
         _ = ManifestsDirectory;
-        _ = MappingsDirectory;
     }
 
     public static void MigrateLegacyFiles()
@@ -39,6 +35,10 @@ public static class CacheService
             Path.GetFullPath(UserSettings.Default.OutputDirectory),
             Path.GetFullPath(DataDirectory)
         };
+
+        var legacyMappingsDirectory = Path.Combine(DataDirectory, "mappings");
+        if (Directory.Exists(legacyMappingsDirectory))
+            sources.Add(legacyMappingsDirectory);
 
         foreach (var sourceDirectory in sources)
         {
@@ -76,7 +76,7 @@ public static class CacheService
     private static string GetDestinationDirectory(string fileName)
     {
         if (MappingFile.IsSupported(fileName))
-            return MappingsDirectory;
+            return UserSettings.Default.MappingsDirectory;
 
         return Path.GetExtension(fileName).ToLowerInvariant() switch
         {
@@ -88,9 +88,7 @@ public static class CacheService
 
     private static void UpdateMappingEndpointPath(string oldPath, string newPath)
     {
-        if (!newPath.StartsWith(MappingsDirectory, StringComparison.OrdinalIgnoreCase)) return;
-
-        if (UserSettings.Default.PerDirectory is null) return;
+        if (!MappingFile.IsSupported(newPath) || UserSettings.Default.PerDirectory is null) return;
 
         foreach (var directorySettings in UserSettings.Default.PerDirectory.Values)
         {
