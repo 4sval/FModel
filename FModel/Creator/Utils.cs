@@ -197,11 +197,15 @@ public static class Utils
         return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(resource.ToLower());
     }
 
-    public static string GetFullPath(string partialPath)
+    public static string GetFullPath(string partialPath, string name)
     {
-        var regex = new Regex(partialPath, RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        foreach (var path in _applicationView.CUE4Parse.Provider.Files.Keys)
+        var regex = new Regex(partialPath, RegexOptions.IgnoreCase);
+        foreach (var file in _applicationView.CUE4Parse.Provider.Files.Values)
         {
+            if (!file.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var path = file.Path;
             if (regex.IsMatch(path))
             {
                 return path;

@@ -10,7 +10,7 @@ namespace FModel.Framework;
 
 public class ViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IDataErrorInfo
 {
-    private readonly Dictionary<string, IList<string>> _validationErrors = new();
+    private Dictionary<string, IList<string>> _validationErrors;
 
     public string this[string propertyName]
     {
@@ -19,15 +19,17 @@ public class ViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IDataErro
             if (string.IsNullOrEmpty(propertyName))
                 return Error;
 
-            return _validationErrors.TryGetValue(propertyName, out IList<string> validationError) ? string.Join(Environment.NewLine, validationError) : string.Empty;
+            return _validationErrors != null && _validationErrors.TryGetValue(propertyName, out IList<string> validationError) ? string.Join(Environment.NewLine, validationError) : string.Empty;
         }
     }
 
     [JsonIgnore] public string Error => string.Join(Environment.NewLine, GetAllErrors());
-    [JsonIgnore] public virtual bool HasErrors => _validationErrors.Count != 0;
+    [JsonIgnore] public virtual bool HasErrors => _validationErrors is { Count: > 0 };
 
     public IEnumerable GetErrors(string propertyName)
     {
+        if (_validationErrors == null)
+            return Enumerable.Empty<object>();
         if (string.IsNullOrEmpty(propertyName))
             return _validationErrors.SelectMany(kvp => kvp.Value);
 
@@ -36,11 +38,15 @@ public class ViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IDataErro
 
     private IEnumerable<string> GetAllErrors()
     {
+        if (_validationErrors == null)
+            return [];
+
         return _validationErrors.SelectMany(kvp => kvp.Value).Where(e => !string.IsNullOrEmpty(e));
     }
 
     public void AddValidationError(string propertyName, string errorMessage)
     {
+        _validationErrors ??= new Dictionary<string, IList<string>>();
         if (!_validationErrors.ContainsKey(propertyName))
             _validationErrors.Add(propertyName, []);
 
@@ -49,7 +55,7 @@ public class ViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IDataErro
 
     public void ClearValidationErrors(string propertyName)
     {
-        _validationErrors.Remove(propertyName);
+        _validationErrors?.Remove(propertyName);
     }
 
     public event PropertyChangedEventHandler PropertyChanged;

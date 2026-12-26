@@ -93,7 +93,7 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
                 }
                 case ELoadingMode.AllButPatched:
                 {
-                    FilterPacthedFilesToDisplay(cancellationToken);
+                    FilterPatchedFilesToDisplay(cancellationToken);
                     break;
                 }
                 default: throw new ArgumentOutOfRangeException();
@@ -236,10 +236,10 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
                     }
                 }
 
-                foreach (var (key, asset) in _applicationView.CUE4Parse.Provider.Files)
+                foreach (var asset in _applicationView.CUE4Parse.Provider.Files.Values)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (asset.IsUePackagePayload || paths.Contains(key)) continue;
+                    if (asset.IsUePackagePayload || paths.Contains(asset.Path)) continue;
 
                     entries.Add(asset);
                 }
@@ -298,25 +298,27 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
         entries.Add(asset);
     }
 
-    private void FilterPacthedFilesToDisplay(CancellationToken cancellationToken)
+    private void FilterPatchedFilesToDisplay(CancellationToken cancellationToken)
     {
-        var loaded = new Dictionary<string, GameFile>(_applicationView.CUE4Parse.Provider.PathComparer);
+        var loaded = new HashSet<GameFile>(GameFilePathComparer.From(_applicationView.CUE4Parse.Provider.PathComparer));
 
-        foreach (var (key, asset) in _applicationView.CUE4Parse.Provider.Files)
+        foreach (var asset in _applicationView.CUE4Parse.Provider.Files.Values)
         {
             cancellationToken.ThrowIfCancellationRequested(); // cancel if needed
             if (asset.IsUePackagePayload) continue;
 
-            if (asset is VfsEntry entry && loaded.TryGetValue(key, out var file) &&
-                file is VfsEntry existingEntry && entry.Vfs.ReadOrder < existingEntry.Vfs.ReadOrder)
+            if (loaded.TryGetValue(asset, out var file))
             {
-                continue;
+                if (asset is VfsEntry entry && file is VfsEntry existingEntry && entry.Vfs.ReadOrder < existingEntry.Vfs.ReadOrder)
+                    continue;
+
+                loaded.Remove(file);
             }
 
-            loaded[key] = asset;
+            loaded.Add(asset);
         }
 
         _applicationView.Status.UpdateStatusLabel($"{loaded.Count:### ### ###} Packages");
-        _applicationView.CUE4Parse.AssetsFolder.BulkPopulate(loaded.Values);
+        _applicationView.CUE4Parse.AssetsFolder.BulkPopulate(loaded);
     }
 }

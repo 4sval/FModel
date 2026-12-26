@@ -1,4 +1,5 @@
 using System;
+using System.Runtime;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -355,6 +356,9 @@ public class CUE4ParseViewModel : ViewModel
         var aesMax = Provider.RequiredKeys.Count + Provider.Keys.Count;
         var archiveMax = Provider.UnloadedVfs.Count + Provider.MountedVfs.Count;
         Log.Information($"Project: {Provider.ProjectName} | Mounted: {Provider.MountedVfs.Count}/{archiveMax} | AES: {Provider.Keys.Count}/{aesMax} | Files: x{Provider.Files.Count}");
+
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
     }
 
     public void ClearProvider()
@@ -1054,8 +1058,8 @@ public class CUE4ParseViewModel : ViewModel
         void ProcessRocoBinFile(GameFile entry, bool updateUi, bool saveProperties)
         {
             TabControl.SelectedTab.Highlighter = AvalonExtensions.HighlighterSelector("json");
-            var nonFileName = "/" + entry.NameWithoutExtension + ".non";
-            var nonPath = Provider.Files.Keys.FirstOrDefault(k => k.EndsWith(nonFileName, StringComparison.OrdinalIgnoreCase));
+            var nonFileName = entry.NameWithoutExtension + ".non";
+            var nonPath = Provider.Files.Values.FirstOrDefault(f => f.Folder.Length > 0 && f.Name.Equals(nonFileName, StringComparison.OrdinalIgnoreCase))?.Path;
 
             // I will only get one localization file because they did not translate any languages, lol
             var locPathKey = entry.Path.Replace("/BinData/", "/BinLocalize/zh_Hans/").Replace("/BinDataCompressed/", "/BinLocalize/zh_Hans/");
