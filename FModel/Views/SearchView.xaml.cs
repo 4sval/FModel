@@ -153,7 +153,7 @@ public partial class SearchView
         mainWindow.Activate();
         mainWindow.SelectFolder(folder);
 
-        var vm = folder.AssetsList.Assets.FirstOrDefault(x => x.Asset == entry);
+        var vm = folder.AssetsList.AssetsView.SourceCollection.Cast<GameFileViewModel>().FirstOrDefault(x => x.Asset == entry);
         if (vm == null)
             return;
 

@@ -30,7 +30,7 @@ public partial class ResourcesDictionary
                 ApplicationService.ApplicationView.SelectedLeftTabIndex = 1;
 
                 var childFolder = folder;
-                while (childFolder.Folders.Count == 1 && childFolder.AssetsList.Assets.Count == 0)
+                while (childFolder.Folders.Count == 1 && childFolder.AssetsList.Count == 0)
                     childFolder = childFolder.Folders[0];
 
                 MainWindow.Instance.SelectFolder(childFolder);

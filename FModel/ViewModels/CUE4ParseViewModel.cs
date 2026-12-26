@@ -622,13 +622,13 @@ public class CUE4ParseViewModel : ViewModel
 
     private void BulkFolder(CancellationToken cancellationToken, TreeItem folder, Action<GameFile> action)
     {
-        foreach (var entry in folder.AssetsList.Assets)
+        foreach (var entry in folder.AssetsList.Files)
         {
             Thread.Yield();
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                action(entry.Asset);
+                action(entry);
             }
             catch
             {
@@ -641,10 +641,10 @@ public class CUE4ParseViewModel : ViewModel
 
     public void ExportFolder(CancellationToken cancellationToken, TreeItem folder)
     {
-        Parallel.ForEach(folder.AssetsList.Assets, entry =>
+        Parallel.ForEach(folder.AssetsList.Files, entry =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ExportData(entry.Asset);
+            ExportData(entry);
         });
 
         foreach (var f in folder.Folders) ExportFolder(cancellationToken, f);

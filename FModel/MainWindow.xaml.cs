@@ -396,7 +396,7 @@ public partial class MainWindow
                 ApplicationService.ApplicationView.SelectedLeftTabIndex = 1;
 
                 var childFolder = folder;
-                while (childFolder.Folders.Count == 1 && childFolder.AssetsList.Assets.Count == 0)
+                while (childFolder.Folders.Count == 1 && childFolder.AssetsList.Count == 0)
                 {
                     _applicationView.CUE4Parse.AssetsFolder.Expand(childFolder);
                     childFolder = childFolder.Folders[0];
