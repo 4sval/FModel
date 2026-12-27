@@ -1,34 +1,33 @@
 using System;
-using System.Collections.Generic;
+using System.Threading;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Threading;
-using CSCore;
-using CSCore.SoundIn;
 using CSCore.SoundOut;
 
 namespace FModel.Views.Resources.Controls.Aup;
 
-[TemplatePart(Name = "PART_Spectrum", Type = typeof(Grid))]
-public sealed class SpectrumAnalyzer : UserControl
+public sealed class SpectrumAnalyzer : FrameworkElement
 {
-    public enum ScalingStrategy
-    {
-        Decibel,
-        Linear,
-        Sqrt
-    }
+    private const double TargetBarPitch = 7;
+    private const int MinBarCount = 12;
+    private const int MaxBarCount = 144;
+    private const double BarWidthRatio = 0.68;
+    private const double TrailOpacity = 0.16;
+    private const double MinTrailExtension = 0.5;
 
-    private Grid _spectrumGrid;
-    private Border[] _bars;
+    private const int MinFrequencyHz = 20;
+    private const int MaxFrequencyHz = 20_000;
+    private const double FrequencyScale = 64;
+    private const double DynamicRangeDb = 78;
 
-    static SpectrumAnalyzer()
-    {
-        DefaultStyleKeyProperty.OverrideMetadata(typeof(SpectrumAnalyzer), new FrameworkPropertyMetadata(typeof(SpectrumAnalyzer)));
-    }
+    private const int MaxFrameIntervalMs = 50;
+    private const double AttackMs = 22;
+    private const double ReleaseMs = 145;
+    private const double TrailDecayMs = 380;
 
-    private ISource _source;
+    public static readonly DependencyProperty SourceProperty =
+        DependencyProperty.Register(nameof(Source), typeof(ISource), typeof(SpectrumAnalyzer),
+            new PropertyMetadata(null, OnSourceChanged));
 
     public ISource Source
     {
@@ -36,39 +35,9 @@ public sealed class SpectrumAnalyzer : UserControl
         set => SetValue(SourceProperty, value);
     }
 
-    public static readonly DependencyProperty SourceProperty =
-        DependencyProperty.Register("Source", typeof(ISource), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(null, OnSourceChanged, OnCoerceSource));
-
-    public ScalingStrategy SpectrumScalingStrategy
-    {
-        get => (ScalingStrategy) GetValue(ScalingStrategyProperty);
-        set => SetValue(ScalingStrategyProperty, value);
-    }
-
-    public static readonly DependencyProperty ScalingStrategyProperty =
-        DependencyProperty.Register("ScalingStrategy", typeof(ScalingStrategy), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(ScalingStrategy.Linear, OnScalingStrategyChanged, OnCoerceScalingStrategy));
-
-    public int FrequencyBarCount
-    {
-        get => (int) GetValue(FrequencyBarCountProperty);
-        set => SetValue(FrequencyBarCountProperty, value);
-    }
-
-    public static readonly DependencyProperty FrequencyBarCountProperty =
-        DependencyProperty.Register("FrequencyBarCount", typeof(int), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(25, OnFrequencyBarCountChanged, OnCoerceFrequencyBarCount));
-
-    public int FrequencyBarSpacing
-    {
-        get => (int) GetValue(FrequencyBarSpacingProperty);
-        set => SetValue(FrequencyBarSpacingProperty, value);
-    }
-
-    public static readonly DependencyProperty FrequencyBarSpacingProperty =
-        DependencyProperty.Register("FrequencyBarSpacing", typeof(int), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(2, OnFrequencyBarSpacingChanged, OnCoerceFrequencyBarSpacing));
+    public static readonly DependencyProperty FrequencyBarBrushProperty =
+        DependencyProperty.Register(nameof(FrequencyBarBrush), typeof(Brush), typeof(SpectrumAnalyzer),
+            new FrameworkPropertyMetadata(Brushes.Turquoise, FrameworkPropertyMetadataOptions.AffectsRender, (sender, _) => ((SpectrumAnalyzer) sender)._fill = null));
 
     public Brush FrequencyBarBrush
     {
@@ -76,370 +45,174 @@ public sealed class SpectrumAnalyzer : UserControl
         set => SetValue(FrequencyBarBrushProperty, value);
     }
 
-    public static readonly DependencyProperty FrequencyBarBrushProperty =
-        DependencyProperty.Register("FrequencyBarBrush", typeof(Brush), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(Brushes.LightGreen, OnFrequencyBarBrushChanged, OnCoerceFrequencyBarBrush));
+    private Brush _fill;
+    private Brush _trail;
+    private int[] _edges = [];
+    private double[] _levels = [];
+    private double[] _trails = [];
+    private bool _framePending;
+    private long _lastFrame;
 
-    public Brush FrequencyBarBorderBrush
+    private ISource _subscribedSource;
+
+    public SpectrumAnalyzer()
     {
-        get => (Brush) GetValue(FrequencyBarBorderBrushProperty);
-        set => SetValue(FrequencyBarBorderBrushProperty, value);
+        Loaded += (_, _) => Subscribe(Source);
+        Unloaded += (_, _) => Subscribe(null);
     }
 
-    public static readonly DependencyProperty FrequencyBarBorderBrushProperty =
-        DependencyProperty.Register("FrequencyBarBorderBrush", typeof(Brush), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(Brushes.Transparent, OnFrequencyBarBorderBrushChanged, OnCoerceFrequencyBarBorderBrush));
-
-    public CornerRadius FrequencyBarCornerRadius
+    private static void OnSourceChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
-        get => (CornerRadius) GetValue(FrequencyBarCornerRadiusProperty);
-        set => SetValue(FrequencyBarCornerRadiusProperty, value);
+        var analyzer = (SpectrumAnalyzer) sender;
+        if (analyzer.IsLoaded)
+            analyzer.Subscribe((ISource) e.NewValue);
     }
 
-    public static readonly DependencyProperty FrequencyBarCornerRadiusProperty =
-        DependencyProperty.Register("FrequencyBarCornerRadius", typeof(CornerRadius), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(new CornerRadius(1, 1, 0, 0), OnFrequencyBarCornerRadiusChanged, OnCoerceFrequencyBarCornerRadius));
-
-    public Thickness FrequencyBarBorderThickness
+    private void Subscribe(ISource source)
     {
-        get => (Thickness) GetValue(FrequencyBarBorderThicknessProperty);
-        set => SetValue(FrequencyBarBorderThicknessProperty, value);
+        if (_subscribedSource == source) return;
+        if (_subscribedSource != null)
+        {
+            _subscribedSource.SourceEvent -= OnSourceEvent;
+            _subscribedSource.SourcePropertyChangedEvent -= OnPropertyChanged;
+        }
+
+        _subscribedSource = source;
+        if (source != null)
+        {
+            source.SourceEvent += OnSourceEvent;
+            source.SourcePropertyChangedEvent += OnPropertyChanged;
+        }
+
+        Reset();
     }
 
-    public static readonly DependencyProperty FrequencyBarBorderThicknessProperty =
-        DependencyProperty.Register("FrequencyBarBorderThickness", typeof(Thickness), typeof(SpectrumAnalyzer),
-            new UIPropertyMetadata(new Thickness(0), OnFrequencyBarBorderThicknessChanged, OnCoerceFrequencyBarBorderThickness));
+    private void OnSourceEvent(object sender, SourceEventArgs e) => Reset();
 
-    private void OnSourceChanged(ISource oldValue, ISource newValue)
+    private void Reset()
     {
-        _source = Source;
-        _source.SourceEvent += OnSourceEvent;
-        _source.SourcePropertyChangedEvent += OnSourcePropertyChangedEvent;
+        Array.Clear(_levels);
+        Array.Clear(_trails);
+        _lastFrame = 0;
+        UpdateBands();
+        InvalidateVisual();
     }
 
-    private SpectrumProvider _spectrumProvider;
-
-    private void OnSourceEvent(object sender, SourceEventArgs e)
-    {
-        if (e is not { Event: ESourceEventType.Loading } g) return;
-        _spectrumProvider = Source.Spectrum;
-        UpdateFrequencyMapping();
-    }
-
-    private void OnSourcePropertyChangedEvent(object sender, SourcePropertyChangedEventArgs e)
+    private void OnPropertyChanged(object sender, SourcePropertyChangedEventArgs e)
     {
         switch (e.Property)
         {
-            case ESourceProperty.FftData:
-                UpdateSpectrum(SpectrumResolution, _source.FftData);
+            case ESourceProperty.PlaybackState when (PlaybackState) e.Value == PlaybackState.Stopped:
+                Dispatcher.InvokeAsync(Reset);
                 break;
-            case ESourceProperty.HideToggle when (bool) e.Value == false:
-            case ESourceProperty.PlaybackState when (PlaybackState) e.Value == PlaybackState.Playing:
-            case ESourceProperty.RecordingState when (RecordingState) e.Value == RecordingState.Recording:
-                CreateBars();
-                break;
-            case ESourceProperty.HideToggle when (bool) e.Value:
-            case ESourceProperty.RecordingState when (RecordingState) e.Value == RecordingState.Stopped:
-                SilenceBars();
+            case ESourceProperty.FftData when !Interlocked.Exchange(ref _framePending, true):
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (!IsVisible || Source?.Spectrum == null)
+                    {
+                        _framePending = false;
+                        return;
+                    }
+
+                    InvalidateVisual();
+                });
                 break;
         }
-    }
-
-    private ISource OnCoerceSource(ISource value) => value;
-
-    private static object OnCoerceSource(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceSource((ISource) value);
-        return value;
-    }
-
-    private static void OnSourceChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnSourceChanged((ISource) e.OldValue, (ISource) e.NewValue);
-    }
-
-    private ScalingStrategy OnCoerceScalingStrategy(ScalingStrategy value) => value;
-
-    private static object OnCoerceScalingStrategy(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceScalingStrategy((ScalingStrategy) value);
-        return value;
-    }
-
-    private void OnScalingStrategyChanged(ScalingStrategy oldValue, ScalingStrategy newValue)
-    {
-    }
-
-    private static void OnScalingStrategyChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnScalingStrategyChanged((ScalingStrategy) e.OldValue, (ScalingStrategy) e.NewValue);
-    }
-
-    private int OnCoerceFrequencyBarCount(int value) => value;
-
-    private static object OnCoerceFrequencyBarCount(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceFrequencyBarCount((int) value);
-        return value;
-    }
-
-    private static void OnFrequencyBarCountChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnFrequencyBarCountChanged((int) e.OldValue, (int) e.NewValue);
-    }
-
-    private void OnFrequencyBarCountChanged(int oldValue, int newValue)
-    {
-        FrequencyBarCount = newValue switch
-        {
-            < 1 => 1,
-            > 100 => 100,
-            _ => FrequencyBarCount
-        };
-
-        CreateBars();
-    }
-
-    private int OnCoerceFrequencyBarSpacing(int value) => value;
-
-    private static object OnCoerceFrequencyBarSpacing(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceFrequencyBarSpacing((int) value);
-        return value;
-    }
-
-    private void OnFrequencyBarSpacingChanged(int oldValue, int newValue)
-    {
-    }
-
-    private static void OnFrequencyBarSpacingChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnFrequencyBarSpacingChanged((int) e.OldValue, (int) e.NewValue);
-    }
-
-    private Brush OnCoerceFrequencyBarBrush(Brush value) => value;
-
-    private static object OnCoerceFrequencyBarBrush(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceFrequencyBarBrush((Brush) value);
-        return value;
-    }
-
-    private void OnFrequencyBarBrushChanged(Brush oldValue, Brush newValue)
-    {
-    }
-
-    private static void OnFrequencyBarBrushChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnFrequencyBarBrushChanged((Brush) e.OldValue, (Brush) e.NewValue);
-    }
-
-    private Brush OnCoerceFrequencyBarBorderBrush(Brush value) => value;
-
-    private static object OnCoerceFrequencyBarBorderBrush(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceFrequencyBarBorderBrush((Brush) value);
-        return value;
-    }
-
-    private void OnFrequencyBarBorderBrushChanged(Brush oldValue, Brush newValue)
-    {
-    }
-
-    private static void OnFrequencyBarBorderBrushChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnFrequencyBarBorderBrushChanged((Brush) e.OldValue, (Brush) e.NewValue);
-    }
-
-    private CornerRadius OnCoerceFrequencyBarCornerRadius(CornerRadius value) => value;
-
-    private static object OnCoerceFrequencyBarCornerRadius(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceFrequencyBarCornerRadius((CornerRadius) value);
-        return value;
-    }
-
-    private void OnFrequencyBarCornerRadiusChanged(CornerRadius oldValue, CornerRadius newValue)
-    {
-    }
-
-    private static void OnFrequencyBarCornerRadiusChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnFrequencyBarCornerRadiusChanged((CornerRadius) e.OldValue, (CornerRadius) e.NewValue);
-    }
-
-    private Thickness OnCoerceFrequencyBarBorderThickness(Thickness value) => value;
-
-    private static object OnCoerceFrequencyBarBorderThickness(DependencyObject o, object value)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            return spectrumAnalyzer.OnCoerceFrequencyBarBorderThickness((Thickness) value);
-        return value;
-    }
-
-    private void OnFrequencyBarBorderThicknessChanged(Thickness oldValue, Thickness newValue)
-    {
-    }
-
-    private static void OnFrequencyBarBorderThicknessChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        if (o is SpectrumAnalyzer spectrumAnalyzer)
-            spectrumAnalyzer.OnFrequencyBarBorderThicknessChanged((Thickness) e.OldValue, (Thickness) e.NewValue);
-    }
-
-    public override void OnApplyTemplate()
-    {
-        base.OnApplyTemplate();
-
-        _spectrumGrid = GetTemplateChild("PART_Spectrum") as Grid;
-
-        CreateBars();
-        UpdateFrequencyMapping();
     }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
-        UpdateFrequencyMapping();
+        base.OnRenderSizeChanged(sizeInfo);
+        UpdateBands();
+        _fill = null;
     }
 
-    private const int ScaleFactorLinear = 50;
-    private const int ScaleFactorSqr = 2;
-    private const int MaxFftIndex = 4096 / 2 - 1;
-    private const int MaximumFrequency = 48000;
-    private const int MinimumFrequency = 20;
-    private const int SpectrumResolution = 100;
-    private const double MinDbValue = -90;
-    private const double DbScale = 0 - MinDbValue;
-    private int[] _spectrumIndexMax = new int[100];
-    private int _maximumFrequencyIndex;
-    private int _minimumFrequencyIndex;
-
-    private void CreateBars()
+    private void UpdateBands()
     {
-        Dispatcher.BeginInvoke((Action) delegate
+        var count = Math.Clamp((int) (RenderSize.Width / TargetBarPitch), MinBarCount, MaxBarCount);
+        if (count != _levels.Length)
         {
-            if (_spectrumGrid == null) return;
-
-            var borderBrush = FrequencyBarBorderBrush.Clone();
-            var barBrush = FrequencyBarBrush.Clone();
-            borderBrush.Freeze();
-            barBrush.Freeze();
-
-            _spectrumGrid.Children.Clear();
-            _bars = new Border[FrequencyBarCount];
-            for (var i = 0; i < _bars.Length; i++)
-            {
-                _bars[i] = new Border
-                {
-                    CornerRadius = FrequencyBarCornerRadius,
-                    BorderThickness = FrequencyBarBorderThickness,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                    Height = 0,
-                    BorderBrush = borderBrush,
-                    Background = barBrush
-                };
-                _spectrumGrid.Children.Add(_bars[i]);
-            }
-        }, DispatcherPriority.Render);
-    }
-
-    private void SilenceBars()
-    {
-        Dispatcher.BeginInvoke((Action) delegate
-        {
-            if (_spectrumGrid == null) return;
-
-            _spectrumGrid.Children.Clear();
-            _spectrumGrid.CacheMode = new BitmapCache();
-        }, DispatcherPriority.Render);
-    }
-
-    private void UpdateFrequencyMapping()
-    {
-        if (_spectrumProvider == null) return;
-
-        _maximumFrequencyIndex = Math.Min(_spectrumProvider.GetFftBandIndex(MaximumFrequency) + 1, MaxFftIndex);
-        _minimumFrequencyIndex = Math.Min(_spectrumProvider.GetFftBandIndex(MinimumFrequency), MaxFftIndex);
-        _spectrumIndexMax = _spectrumIndexMax.CheckBuffer(SpectrumResolution, true);
-
-        var indexCount = _maximumFrequencyIndex - _minimumFrequencyIndex;
-        var linearIndexBucketSize = Math.Round(indexCount / (double) SpectrumResolution, 3);
-        for (var i = 1; i < SpectrumResolution; i++)
-        {
-            _spectrumIndexMax[i - 1] = _minimumFrequencyIndex + (int) (i * linearIndexBucketSize);
+            _edges = new int[count + 1];
+            _levels = new double[count];
+            _trails = new double[count];
         }
 
-        _spectrumIndexMax[^1] = _maximumFrequencyIndex;
+        if (Source?.Spectrum is not { } spectrum)
+            return;
+
+        var end = Math.Min((int) spectrum.FftSize / 2, spectrum.GetFftBandIndex(MaxFrequencyHz) + 1);
+        var start = Math.Max(1, spectrum.GetFftBandIndex(MinFrequencyHz));
+        // Reserve one bin per bar, then widen the bands toward higher frequencies
+        var extra = Math.Max(0, end - start - count);
+        for (var i = 0; i <= count; i++)
+        {
+            var weight = Math.Pow(FrequencyScale, (double) i / count) - 1;
+            _edges[i] = start + i + (int) Math.Round(extra * weight / (FrequencyScale - 1));
+        }
     }
 
-    private void UpdateSpectrum(double maxValue, IReadOnlyList<float> fftBuffer)
+    private void UpdateLevels(float[] fft)
     {
-        var spectrumScalingStrategy = ScalingStrategy.Decibel;
-        Dispatcher.Invoke(delegate { spectrumScalingStrategy = SpectrumScalingStrategy; });
+        var now = Environment.TickCount64;
+        var elapsedMs = Math.Clamp(now - _lastFrame, 1, MaxFrameIntervalMs);
 
-        var lastValue = 0D;
-        var spectrumPointIndex = 0;
-        var dataPoints = new List<double>();
-        for (var i = _minimumFrequencyIndex; i <= _maximumFrequencyIndex; i++)
+        _lastFrame = now;
+
+        var attack = 1 - Math.Exp(-elapsedMs / AttackMs);
+        var release = 1 - Math.Exp(-elapsedMs / ReleaseMs);
+        var decay = Math.Exp(-elapsedMs / TrailDecayMs);
+
+        for (var i = 0; i < _levels.Length; i++)
         {
-            var tempVal = spectrumScalingStrategy switch
+            var peak = 0f;
+            for (var bin = _edges[i]; bin < _edges[i + 1] && bin < fft.Length; bin++)
             {
-                ScalingStrategy.Decibel => (20 * Math.Log10(fftBuffer[i]) - MinDbValue) / DbScale * maxValue,
-                ScalingStrategy.Linear => fftBuffer[i] * ScaleFactorLinear * maxValue,
-                ScalingStrategy.Sqrt => Math.Sqrt(fftBuffer[i]) * ScaleFactorSqr * maxValue,
-                _ => 0D
-            };
-
-            var bAgain = true;
-            var value = Math.Max(0, Math.Max(tempVal, 0));
-            while (spectrumPointIndex <= _spectrumIndexMax.Length - 1 && i == _spectrumIndexMax[spectrumPointIndex])
-            {
-                if (!bAgain)
-                    value = lastValue;
-
-                if (value > maxValue)
-                    value = maxValue;
-
-                if (spectrumPointIndex > 0)
-                    value = (lastValue + value) / 1.5;
-
-                dataPoints.Add(value);
-                lastValue = value;
-                value = 0.0;
-                spectrumPointIndex++;
-                bAgain = false;
+                if (fft[bin] > peak)
+                    peak = fft[bin];
             }
+
+            var peakDb = 20 * Math.Log10(peak);
+            var target = Math.Clamp(1 + peakDb / DynamicRangeDb, 0, 1);
+            _levels[i] += (target - _levels[i]) * (target > _levels[i] ? attack : release);
+            _trails[i] = Math.Max(_levels[i], _trails[i] * decay);
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var pending = Interlocked.Exchange(ref _framePending, false);
+        if (_levels.Length == 0 || RenderSize.Height < 1)
+            return;
+        if (pending && Source?.Spectrum != null && Source.FftData is { } fft)
+            UpdateLevels(fft);
+
+        if (_fill == null)
+        {
+            _fill = FrequencyBarBrush.CloneCurrentValue();
+            if (_fill is LinearGradientBrush gradient)
+            {
+                gradient.MappingMode = BrushMappingMode.Absolute;
+                gradient.EndPoint = new Point(RenderSize.Width, 0);
+            }
+            _fill.Freeze();
+            _trail = _fill.Clone();
+            _trail.Opacity *= TrailOpacity;
+            _trail.Freeze();
         }
 
-        Dispatcher.Invoke(delegate
+        var pitch = RenderSize.Width / _levels.Length;
+        var center = RenderSize.Height / 2;
+        var radius = Math.Min(pitch * (BarWidthRatio / 2), center);
+        for (var i = 0; i < _levels.Length; i++)
         {
-            for (var i = 0; i < FrequencyBarCount; i++)
+            var left = (i + 0.5) * pitch - radius;
+            var height = radius + _levels[i] * (center - radius);
+            var trail = radius + _trails[i] * (center - radius);
+            if (trail - height >= MinTrailExtension)
             {
-                var barSpacing = RenderSize.Width / FrequencyBarCount;
-                var barWidth = barSpacing - FrequencyBarSpacing;
-                if (barWidth < .5)
-                    barWidth = .5;
-
-                var b = _bars[i];
-                b.Height = dataPoints[i] / 100 * RenderSize.Height;
-                b.Width = barWidth;
-                b.Margin = new Thickness(i * barSpacing, 0, 0, 0);
+                dc.DrawRoundedRectangle(_trail, null, new Rect(left, center - trail, radius * 2, trail * 2), radius, radius);
             }
-        }, DispatcherPriority.ApplicationIdle);
+            dc.DrawRoundedRectangle(_fill, null, new Rect(left, center - height, radius * 2, height * 2), radius, radius);
+        }
     }
 }

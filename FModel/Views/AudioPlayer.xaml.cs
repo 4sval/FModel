@@ -50,7 +50,7 @@ public partial class AudioPlayer
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.OriginalSource is TextBox)
+        if (e.OriginalSource is TextBox || (e.OriginalSource is CheckBox && e.Key == Key.Space))
             return;
 
         if (UserSettings.Default.AddAudio.IsTriggered(e.Key))
@@ -96,10 +96,5 @@ public partial class AudioPlayer
 
         var filters = textBox.Text.Trim().Split(' ');
         _applicationView.AudioPlayer.AudioFilesView.Filter = o => { return o is AudioFile audio && filters.All(x => audio.FileName.Contains(x, StringComparison.OrdinalIgnoreCase)); };
-    }
-
-    private void OnActivatedDeactivated(object sender, EventArgs e)
-    {
-        _applicationView.AudioPlayer.HideToggle();
     }
 }

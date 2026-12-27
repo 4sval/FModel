@@ -17,8 +17,8 @@ public enum EGameSection
 {
     [Description("Pinned")] Pinned,
     [Description("Recently Added")] RecentlyAdded,
-    [Description("Live")] Live,
-    [Description("All Games")] AllGames
+    [Description("All Games")] AllGames,
+    [Description("Live")] Live
 }
 
 public sealed class GameProfileViewModel : ViewModel

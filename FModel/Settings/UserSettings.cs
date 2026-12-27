@@ -148,6 +148,13 @@ public sealed class UserSettings : OutputDirectorySettings
         set => SetProperty(ref _audioPlayerVolume, value);
     }
 
+    private bool _audioPlayerAutoPlayNext = true;
+    public bool AudioPlayerAutoPlayNext
+    {
+        get => _audioPlayerAutoPlayNext;
+        set => SetProperty(ref _audioPlayerAutoPlayNext, value);
+    }
+
     private ELoadingMode _loadingMode = ELoadingMode.All;
     public ELoadingMode LoadingMode
     {
