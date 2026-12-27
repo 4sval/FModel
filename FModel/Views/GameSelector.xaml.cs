@@ -37,13 +37,15 @@ public partial class GameSelector
     private GameProfileViewModel _beforeScan;
     private GameProfileViewModel _draft;
     private GameProfileViewModel _editing;
+    private GameProfileViewModel _removalAnchor;
     private string _focusedPath;
     private string _sort = nameof(GameProfileViewModel.Name);
     private ListSortDirection _direction;
-    private bool _refreshing;
+    private bool _suppressSelectionChanged;
     private double? _pinOffset;
 
     private GameProfileViewModel Current => Editor.DataContext as GameProfileViewModel;
+    private bool IsRemoving => Games.SelectionMode == SelectionMode.Multiple;
 
     public GameSelector(GameSelectorViewModel model)
     {
@@ -140,15 +142,44 @@ public partial class GameSelector
 
     private void OnClearSelection(object sender, RoutedEventArgs e) => Select(null);
 
-    private void Refresh()
+    private SelectionScope SuppressSelectionChanged() => new(this);
+
+    private readonly struct SelectionScope : IDisposable
+    {
+        private readonly GameSelector _selector;
+        private readonly bool _previous;
+
+        public SelectionScope(GameSelector selector)
+        {
+            _selector = selector;
+            _previous = selector._suppressSelectionChanged;
+            selector._suppressSelectionChanged = true;
+        }
+
+        public void Dispose() => _selector._suppressSelectionChanged = _previous;
+    }
+
+    private void Refresh(Action refresh = null)
     {
         var selected = Games.SelectedItem;
-        _refreshing = true;
-        _model.Library.Refresh();
-        Games.SelectedItem = selected != null && Games.Items.Contains(selected) ? selected : null;
-        _refreshing = false;
+        using (SuppressSelectionChanged())
+        {
+            (refresh ?? _model.Library.Refresh)();
+            if (IsRemoving)
+            {
+                foreach (var game in RemovalList.Items)
+                {
+                    if (Games.Items.Contains(game) && !Games.SelectedItems.Contains(game))
+                        Games.SelectedItems.Add(game);
+                }
+            }
+            else
+            {
+                Games.SelectedItem = selected != null && Games.Items.Contains(selected) ? selected : null;
+            }
+        }
 
-        if (_draft == null && _detection == null && _editing != Games.SelectedItem)
+        if (!IsRemoving && _draft == null && _detection == null && _editing != Games.SelectedItem)
             ShowProfile(Games.SelectedItem as GameProfileViewModel);
 
         UpdateEmpty();
@@ -193,18 +224,13 @@ public partial class GameSelector
         foreach (Button header in Headers.Children)
             header.CommandParameter = header == column ? _direction.ToString() : null;
 
-        var selected = Games.SelectedItem;
-        _refreshing = true;
-        _model.Sort(key, _direction);
-        Games.SelectedItem = selected;
-        _refreshing = false;
+        Refresh(() => _model.Sort(key, _direction));
     }
 
     private void Select(GameProfileViewModel game)
     {
-        _refreshing = true;
-        Games.SelectedItem = game;
-        _refreshing = false;
+        using (SuppressSelectionChanged())
+            Games.SelectedItem = game;
 
         ShowProfile(game);
 
@@ -217,19 +243,82 @@ public partial class GameSelector
         if (e.ChangedButton != MouseButton.Left ||
             e.OriginalSource is not DependencyObject source ||
             source.FindAncestor<Button>() != null ||
-            ItemsControl.ContainerFromElement(Games, source) is not ListBoxItem { IsSelected: true })
+            ItemsControl.ContainerFromElement(Games, source) is not ListBoxItem row)
             return;
 
-        e.Handled = true;
-        Select(null);
+        if (IsRemoving)
+        {
+            if (row.DataContext is not GameProfileViewModel { CanRemove: true } game)
+                return;
+
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && ToggleRemovalRange(game))
+            {
+                e.Handled = true;
+            }
+            else
+            {
+                _removalAnchor = game;
+            }
+        }
+        else if (row.IsSelected)
+        {
+            e.Handled = true;
+            Select(null);
+        }
+    }
+
+    private bool ToggleRemovalRange(GameProfileViewModel target)
+    {
+        if (_removalAnchor == null || _collapsedSections.Contains(_removalAnchor.Section))
+            return false;
+
+        var start = Games.Items.IndexOf(_removalAnchor);
+        var end = Games.Items.IndexOf(target);
+        if (start < 0 || end < 0)
+            return false;
+
+        var select = !Games.SelectedItems.Contains(target);
+        for (var i = Math.Min(start, end); i <= Math.Max(start, end); i++)
+        {
+            var game = (GameProfileViewModel) Games.Items[i];
+            if (!game.CanRemove || _collapsedSections.Contains(game.Section) || Games.SelectedItems.Contains(game) == select)
+                continue;
+
+            if (select)
+            {
+                Games.SelectedItems.Add(game);
+            }
+            else
+            {
+                Games.SelectedItems.Remove(game);
+            }
+        }
+
+        return true;
     }
 
     private void OnResetChanges(object sender, RoutedEventArgs e) => ShowProfile(_editing);
 
     private void OnSelect(object sender, SelectionChangedEventArgs e)
     {
-        if (_refreshing || _draft != null || _detection != null)
+        if (_suppressSelectionChanged || _draft != null || _detection != null)
             return;
+
+        if (IsRemoving)
+        {
+            foreach (var game in e.RemovedItems)
+            {
+                RemovalList.Items.Remove(game);
+            }
+
+            foreach (GameProfileViewModel game in e.AddedItems)
+            {
+                if (game.CanRemove)
+                    RemovalList.Items.Add(game);
+            }
+
+            return;
+        }
 
         ShowProfile(Games.SelectedItem as GameProfileViewModel);
     }
@@ -253,13 +342,19 @@ public partial class GameSelector
     {
         Notice.Text = "";
         var detecting = _detection != null;
+        var adding = _draft != null;
+        var browsing = !detecting && !adding && !IsRemoving;
 
-        Detection.Visibility = detecting ? Visibility.Visible : Visibility.Collapsed;
-        Empty.Visibility = !detecting && Current == null ? Visibility.Visible : Visibility.Collapsed;
-        Editor.Visibility = !detecting && Current != null ? Visibility.Visible : Visibility.Collapsed;
+        Detection.Visibility = DetectionActions.Visibility = detecting ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Visibility = browsing && Current == null ? Visibility.Visible : Visibility.Collapsed;
+        Editor.Visibility = !detecting && !IsRemoving && Current != null ? Visibility.Visible : Visibility.Collapsed;
+        Removal.Visibility = RemovalActions.Visibility = IsRemoving ? Visibility.Visible : Visibility.Collapsed;
+        AddActions.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
+        GameActions.Visibility = browsing ? Visibility.Visible : Visibility.Collapsed;
 
         Search.IsEnabled = Headers.IsEnabled = !detecting;
-        Games.IsEnabled = Actions.IsEnabled = !detecting && _draft == null;
+        Games.IsEnabled = !detecting && !adding;
+        Actions.IsEnabled = browsing;
     }
 
     private void OnEditChanged(object sender, PropertyChangedEventArgs e)
@@ -353,7 +448,7 @@ public partial class GameSelector
 
     public void AddManualGame(string directory)
     {
-        if (_detection != null || !Editor.IsEnabled)
+        if (IsRemoving || _detection != null || !Editor.IsEnabled)
             return;
         if (directory.Length > 0 && !GamePath.IsAllowed(directory))
         {
@@ -433,7 +528,7 @@ public partial class GameSelector
 
     private void OnMapping(object sender, RoutedEventArgs e)
     {
-        if (SettingsView.BrowseMappingFile(this) is { } path)
+        if (SettingsView.BrowseMappingFile(this, Current.Mapping) is { } path)
             Current.Mapping = path;
     }
 
@@ -513,7 +608,15 @@ public partial class GameSelector
 
     private void OnIcon(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Images and applications|*.png;*.jpg;*.jpeg;*.bmp;*.ico;*.exe" };
+        var directory = Current.Directory;
+        if (File.Exists(directory))
+            directory = Path.GetDirectoryName(directory);
+
+        var dialog = new OpenFileDialog
+        {
+            InitialDirectory = Directory.Exists(directory) ? directory : string.Empty,
+            Filter = "Images and applications|*.png;*.jpg;*.jpeg;*.bmp;*.ico;*.exe"
+        };
         if (dialog.ShowDialog(this) != true)
             return;
         if (GameSummaryViewModel.LoadIcon(dialog.FileName) == null)
@@ -546,10 +649,11 @@ public partial class GameSelector
 
         var rescan = edit.Summary == null || edit.Directory != edit.OriginalDirectory || edit.IconPath != _editing?.IconPath;
 
-        _refreshing = true;
-        var result = _model.SaveProfile(edit, _editing);
+        GameSelectorViewModel.SaveProfileResult result;
+        using (SuppressSelectionChanged())
+            result = _model.SaveProfile(edit, _editing);
+
         var game = result.Game;
-        _refreshing = false;
         _draft = null;
 
         if (!Matches(game))
@@ -602,9 +706,9 @@ public partial class GameSelector
 
         // Keep the viewport anchored during regrouping, before WPF renders the new rows
         _pinOffset = button.FindAncestor<ScrollViewer>().VerticalOffset;
-        _refreshing = true;
         try
         {
+            using var selection = SuppressSelectionChanged();
             library.EditItem(game);
             game.TogglePin();
             library.CommitEdit();
@@ -612,7 +716,6 @@ public partial class GameSelector
         }
         finally
         {
-            _refreshing = false;
             Dispatcher.InvokeAsync(() => _pinOffset = null, DispatcherPriority.ContextIdle);
         }
 
@@ -674,27 +777,54 @@ public partial class GameSelector
         button.ContextMenu.IsOpen = true;
     }
 
+    private void OnChooseRemoval(object sender, RoutedEventArgs e)
+    {
+        if (!_model.Games.Any(game => game.CanRemove))
+        {
+            Notice.Text = "No profiles to remove.";
+            return;
+        }
+
+        SetRemovalMode(true);
+    }
+
+    private void OnCancelRemoval(object sender, RoutedEventArgs e) => SetRemovalMode(false);
+
+    private void SetRemovalMode(bool enabled)
+    {
+        _removalAnchor = null;
+        using (SuppressSelectionChanged())
+        {
+            Games.UnselectAll();
+            Games.SelectionMode = enabled ? SelectionMode.Multiple : SelectionMode.Single;
+            RemovalList.Items.Clear();
+
+            if (!enabled && _editing != null && Games.Items.Contains(_editing))
+                Games.SelectedItem = _editing;
+        }
+
+        if (!enabled && _editing != Games.SelectedItem)
+        {
+            ShowProfile(null);
+        }
+        else
+        {
+            UpdatePanel();
+        }
+    }
+
+    private void OnRemoveSelected(object sender, RoutedEventArgs e) => ConfirmRemoval([.. RemovalList.Items.Cast<GameProfileViewModel>()]);
+
     private void OnClearAll(object sender, RoutedEventArgs e)
     {
         var games = _model.Games.Where(game => game.CanRemove).ToArray();
         ConfirmRemoval(games);
     }
 
-    private async void OnClearUnavailable(object sender, RoutedEventArgs e)
+    private void OnClearUnavailable(object sender, RoutedEventArgs e)
     {
-        var games = _model.Games.Where(game => game.CanRemove).ToArray();
-        IsEnabled = false;
-        try
-        {
-            games = await Task.Run(() => games.Where(game => !GameDiscoveryService.IsGameDirectoryAvailable(game.Directory)).ToArray());
-        }
-        finally
-        {
-            IsEnabled = true;
-        }
-
-        if (!_lifetime.IsCancellationRequested)
-            ConfirmRemoval(games, unavailable: true);
+        var games = _model.Games.Where(game => game.CanRemove && game.Summary is { Missing: true }).ToArray();
+        ConfirmRemoval(games, unavailable: true);
     }
 
     private void ConfirmRemoval(GameProfileViewModel[] games, bool unavailable = false)
@@ -710,6 +840,7 @@ public partial class GameSelector
             (1, true) => $"Remove the unavailable profile for {games[0].Name}?",
             (1, false) => $"Remove the profile for {games[0].Name}?",
             (_, true) => $"Remove {games.Length} unavailable game profiles?",
+            _ when IsRemoving => $"Remove {games.Length} selected game profiles?",
             _ => $"Remove all {games.Length} game profiles?"
         };
 
@@ -726,6 +857,9 @@ public partial class GameSelector
         Adonis.MessageBox.Show(this, dialog);
         if (dialog.Result != Adonis.MessageBoxResult.Yes)
             return;
+
+        if (IsRemoving)
+            SetRemovalMode(false);
 
         foreach (var game in games)
             _model.RemoveProfile(game);
@@ -776,6 +910,13 @@ public partial class GameSelector
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if (IsRemoving && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            SetRemovalMode(false);
+            return;
+        }
+
         if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
             Search.Focus();
@@ -786,7 +927,7 @@ public partial class GameSelector
 
     private void OnAccept(object sender, RoutedEventArgs e)
     {
-        if (!Accept.IsEnabled || Games.SelectedItem is not GameProfileViewModel selected)
+        if (IsRemoving || !Accept.IsEnabled || Games.SelectedItem is not GameProfileViewModel selected)
             return;
 
         if (!GameDiscoveryService.IsGameDirectoryAvailable(selected.Directory))

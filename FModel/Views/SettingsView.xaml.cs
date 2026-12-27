@@ -91,7 +91,7 @@ public partial class SettingsView
 
     private void OnBrowseMappings(object sender, RoutedEventArgs e)
     {
-        if (BrowseMappingFile(this) is not { } path)
+        if (BrowseMappingFile(this, _settingsView.MappingEndpoint?.FilePath) is not { } path)
             return;
 
         try
@@ -110,12 +110,14 @@ public partial class SettingsView
         await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, path => BrowseGameBinary(this, path));
     }
 
-    public static string BrowseMappingFile(Window owner)
+    public static string BrowseMappingFile(Window owner, string currentMapping)
     {
+        var mapping = File.Exists(currentMapping) ? new FileInfo(currentMapping) : null;
         var dialog = new OpenFileDialog
         {
             Title = "Select a mapping file",
-            InitialDirectory = Directory.CreateDirectory(UserSettings.Default.MappingsDirectory).FullName,
+            InitialDirectory = mapping?.DirectoryName ?? Directory.CreateDirectory(UserSettings.Default.MappingsDirectory).FullName,
+            FileName = mapping?.Name ?? string.Empty,
             Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
         };
 

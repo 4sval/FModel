@@ -4,6 +4,9 @@
         xmlns:selector="clr-namespace:FModel.ViewModels.GameSelector" xmlns:local="clr-namespace:FModel"
         xmlns:adonis="clr-namespace:AdonisUI;assembly=AdonisUI">
     <SolidColorBrush x:Key="SelectedRow" Color="{DynamicResource {x:Static adonis:Colors.AccentColor}}" Opacity=".065" />
+    <Color x:Key="RemovalColor">#833B40</Color>
+    <SolidColorBrush x:Key="RemovalBrush" Color="{StaticResource RemovalColor}" />
+    <SolidColorBrush x:Key="RemovalRow" Color="{StaticResource RemovalColor}" Opacity=".25" />
     <SolidColorBrush x:Key="Panel" Color="#252530" />
     <SolidColorBrush x:Key="Divider" Color="#393945" />
     <!-- Overlay the scrollbar in the editor padding so opening it never changes the field widths -->
@@ -56,7 +59,7 @@
     </ControlTemplate>
     <DataTemplate x:Key="Cover">
         <Grid RenderOptions.BitmapScalingMode="HighQuality">
-            <Border x:Name="Tile" CornerRadius="11" BorderThickness="1" BorderBrush="#595965">
+            <Border x:Name="Tile" CornerRadius="12" BorderThickness="1.5" BorderBrush="#595965">
                 <Border.Background>
                     <ImageBrush ImageSource="{Binding Summary.Icon}" Stretch="UniformToFill" />
                 </Border.Background>
@@ -128,9 +131,11 @@
                     <Path.Style>
                         <Style TargetType="Path">
                             <Setter Property="Data" Value="{StaticResource ListIcon}" />
+                            <Setter Property="Stretch" Value="Uniform" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.Live}">
                                     <Setter Property="Data" Value="{StaticResource WifiIcon}" />
+                                    <Setter Property="Stretch" Value="None" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.Pinned}">
                                     <Setter Property="Data" Value="{StaticResource PinOutlineIcon}" />

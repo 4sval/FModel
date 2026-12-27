@@ -196,10 +196,31 @@
                                                 <Setter TargetName="Row" Property="BorderBrush"
                                                         Value="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" />
                                             </Trigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}"
+                                                            Value="True" />
+                                                    <Condition Binding="{Binding SelectionMode, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                            Value="Multiple" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="Row" Property="Background" Value="{StaticResource RemovalRow}" />
+                                                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource RemovalBrush}" />
+                                            </MultiDataTrigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Setter.Value>
                             </Setter>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding SelectionMode, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                Value="Multiple" />
+                                        <Condition Binding="{Binding CanRemove}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="Opacity" Value=".45" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
@@ -256,7 +277,7 @@
                                     <TextBlock Style="{StaticResource Cell}"
                                             Text="{Binding Summary.Size, FallbackValue=…}" />
                                 </Border>
-                                <StackPanel Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <StackPanel x:Name="RowActions" Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Click="OnPin">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource Tool}">
@@ -312,6 +333,14 @@
                                                 Width="13" Height="14" />
                                     </Button>
                                 </StackPanel>
+                                <CheckBox x:Name="RemovalCheck" Grid.Column="4" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center" Visibility="Collapsed" Focusable="False"
+                                        IsHitTestVisible="False"
+                                        IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=OneWay}">
+                                    <CheckBox.Resources>
+                                        <SolidColorBrush x:Key="{x:Static adonis:Brushes.AccentBrush}" Color="{StaticResource RemovalColor}" />
+                                    </CheckBox.Resources>
+                                </CheckBox>
                                 <Border Grid.ColumnSpan="5" Height="1" VerticalAlignment="Bottom"
                                         Background="{StaticResource Divider}">
                                     <Border.Visibility>
@@ -323,6 +352,12 @@
                                     </Border.Visibility>
                                 </Border>
                             </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding SelectionMode, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Multiple">
+                                    <Setter TargetName="RowActions" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="RemovalCheck" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -529,17 +564,16 @@
                                 </Grid.ColumnDefinitions>
                                 <Button x:Name="RemoveProfile"
                                         Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibilityConverter}}"
-                                        Click="OnRemove" Background="#472F30" Padding="7,0">
+                                        Width="135"
+                                        Click="OnRemove" Background="{StaticResource RemovalBrush}" Padding="7,0">
                                     <StackPanel Orientation="Horizontal">
-                                        <Path Data="{StaticResource TrashIcon}" Width="12" Height="14" Fill="#FFBCB4"
+                                        <Path Data="{StaticResource TrashIcon}" Width="12" Height="14" Fill="White"
                                                 Stretch="Uniform" Margin="0,0,8,0" />
-                                        <TextBlock Text="Remove Game Profile" Foreground="#FFD1CB" />
+                                        <TextBlock Text="Remove Profile" Foreground="White" />
                                     </StackPanel>
                                 </Button>
-                                <Border x:Name="ResetSlot" Grid.Column="1" Margin="6,0,0,0" />
                                 <Button x:Name="ResetChanges" Grid.Column="1"
-                                        Width="{Binding ActualWidth, ElementName=ResetSlot}"
-                                        MaxWidth="116" HorizontalAlignment="Right" Click="OnResetChanges"
+                                        Width="135" HorizontalAlignment="Right" Click="OnResetChanges"
                                         Margin="6,0,0,0" Padding="7,0"
                                         IsEnabled="{Binding IsEnabled, ElementName=SaveChanges}"
                                         ToolTip="Discard unsaved changes">
@@ -549,9 +583,9 @@
                                         <TextBlock Text="Reset" />
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="SaveChanges" Grid.Column="2" Margin="6,0,0,0" Padding="7,0"
+                                <Button x:Name="SaveChanges" Grid.Column="2" Margin="10,0,0,0" Padding="7,0"
                                         Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}"
-                                        Click="OnSaveProfile" Width="116">
+                                        Click="OnSaveProfile" Width="135">
                                     <StackPanel Orientation="Horizontal">
                                         <Path Data="{StaticResource SaveIcon}" Width="14" Height="14" Fill="White"
                                                 Stretch="Uniform" Margin="0,0,8,0" />
@@ -560,23 +594,40 @@
                                 </Button>
                             </Grid>
                         </Border>
-                        <Border Grid.Row="5" Style="{StaticResource ProfileFooter}"
-                                Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="Create"
-                                        Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}"
-                                        Click="OnSaveProfile" Width="118">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path x:Name="ScanSpinner" Style="{StaticResource SpinnerStyle}"
-                                                Visibility="Collapsed" />
-                                        <TextBlock Text="Add Game" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Content="Cancel" Click="OnDiscard" Width="104" Margin="10,0,0,0" />
-                            </StackPanel>
-                        </Border>
                     </Grid>
                 </ScrollViewer>
+                <DockPanel x:Name="Removal" Margin="18" Visibility="Collapsed">
+                    <StackPanel DockPanel.Dock="Top">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource CleanIcon}" Width="22" Height="22" Fill="White"
+                                    Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="Remove profiles" FontSize="21" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="0,6,0,16"
+                                Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
+                                Text="Shift click to select or deselect a range. Removing profiles leaves your game files untouched." />
+                        <TextBlock FontWeight="SemiBold" FontSize="15"
+                                Text="{Binding Items.Count, ElementName=RemovalList, StringFormat={}{0} selected}" />
+                        <Border Height="1" Background="{StaticResource Divider}" Margin="0,10,0,4" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="RemovalList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,7">
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Cover}"
+                                                Width="44" Height="44" Margin="0,0,12,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Directory}" TextTrimming="CharacterEllipsis"
+                                                    Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
                 <DockPanel x:Name="Detection" Margin="18" Visibility="Collapsed">
                     <StackPanel DockPanel.Dock="Top" DataContext="{Binding Progress}">
                         <StackPanel Orientation="Horizontal">
@@ -595,20 +646,6 @@
                         <TextBlock Text="{Binding CurrentPath}"
                                 Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
                                 TextTrimming="CharacterEllipsis" Margin="0,0,0,14" />
-                    </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
-                            Margin="0,12,0,0">
-                        <Button
-                                Visibility="{Binding Progress.IsScanning, Converter={StaticResource BoolToVisibilityConverter}}"
-                                Content="Stop" MinWidth="112" Click="OnStop" />
-                        <StackPanel Orientation="Horizontal"
-                                Visibility="{Binding Progress.IsReviewing, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <Button IsEnabled="{Binding Progress.CanConfirm}" Content="Confirm"
-                                    Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" Width="116"
-                                    Click="OnConfirmGames" />
-                            <Button x:Name="DeclineGames" Content="Decline" Width="116" Margin="10,0,0,0"
-                                    Click="OnDeclineGames" />
-                        </StackPanel>
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Results}">
@@ -638,39 +675,68 @@
             <DockPanel x:Name="Footer">
                 <StackPanel x:Name="Actions" Orientation="Horizontal">
                     <Button Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" Click="OnAdd"
-                            Width="144">
+                            Width="135">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource AddIcon}" Width="14" Height="14" Fill="White" Stretch="Uniform"
                                     Margin="0,0,9,0" />
                             <TextBlock Text="Add Game" />
                         </StackPanel>
                     </Button>
-                    <Button Background="#22583C" Click="OnDetect" Width="144" Margin="10,0">
+                    <Button Background="#2E8B57" Click="OnDetect" Width="135" Margin="10,0">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource FolderSearchOutlineIcon}" Width="18" Height="18"
                                     Stretch="Uniform" Fill="White" Margin="0,0,9,0" />
                             <TextBlock Text="Detect Games" />
                         </StackPanel>
                     </Button>
-                    <Button Background="#472F30" Click="OnClear" Width="144" ToolTip="Remove missing or all profiles">
+                    <Button Background="{StaticResource RemovalBrush}" Click="OnClear" Width="135" ToolTip="Remove game profiles">
                         <Button.ContextMenu>
                             <ContextMenu Placement="Top">
+                                <MenuItem Header="Remove selection" Click="OnChooseRemoval" />
                                 <MenuItem Header="Remove unavailable profiles" Click="OnClearUnavailable" />
                                 <MenuItem Header="Remove all profiles" Click="OnClearAll" />
                             </ContextMenu>
                         </Button.ContextMenu>
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource TrashIcon}" Width="14" Height="14" Fill="White"
+                            <Path Data="{StaticResource CleanIcon}" Width="14" Height="14" Fill="White"
                                     Stretch="Uniform" Margin="0,0,9,0" />
                             <TextBlock Text="Clear Games" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel x:Name="AddActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed"
+                        IsEnabled="{Binding IsEnabled, ElementName=Editor}">
+                    <Button x:Name="Create" Width="135" Click="OnSaveProfile"
+                            Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path x:Name="ScanSpinner" Style="{StaticResource SpinnerStyle}" Visibility="Collapsed" />
+                            <TextBlock Text="Add Game" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="Cancel" Click="OnDiscard" Width="135" Margin="12,0,0,0" />
+                </StackPanel>
+                <StackPanel x:Name="DetectionActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed"
+                        DataContext="{Binding DataContext.Progress, ElementName=Detection}">
+                    <Button Content="Stop" Width="135" Click="OnStop"
+                            Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <StackPanel Orientation="Horizontal"
+                            Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button IsEnabled="{Binding CanConfirm}" Content="Confirm" Width="135" Click="OnConfirmGames"
+                                Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" />
+                        <Button x:Name="DeclineGames" Content="Decline" Width="135" Margin="12,0,0,0"
+                                Click="OnDeclineGames" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="RemovalActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                    <Button Content="Remove selected" Background="{StaticResource RemovalBrush}" Width="150" Click="OnRemoveSelected"
+                            IsEnabled="{Binding HasItems, ElementName=RemovalList}" />
+                    <Button Content="Cancel" Width="135" Margin="12,0,0,0" Click="OnCancelRemoval" />
+                </StackPanel>
+                <StackPanel x:Name="GameActions" DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="Accept" Content="Select Game"
                             Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" Click="OnAccept"
                             Width="135" IsDefault="True" />
-                    <Button Content="Cancel" IsCancel="True" Width="125" Margin="12,0,0,0" Background="#30303D" />
+                    <Button Content="Cancel" IsCancel="True" Width="135" Margin="12,0,0,0" Background="#30303D" />
                 </StackPanel>
                 <TextBlock x:Name="Notice" VerticalAlignment="Center" TextWrapping="Wrap" Margin="14,0"
                         Foreground="#FFD18A" />
