@@ -46,7 +46,7 @@ public readonly struct GameSummaryViewModel
         if (Missing)
             return;
 
-        if (path is Constants._FN_LIVE_TRIGGER or Constants._VAL_LIVE_TRIGGER)
+        if (GameDiscoveryService.IsLiveGame(path))
         {
             Platform = EGamePlatform.PC;
             return;

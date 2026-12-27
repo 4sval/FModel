@@ -17,7 +17,7 @@ namespace FModel.Services;
 public static partial class GameDiscoveryService
 {
     public static bool IsGameDirectoryAvailable(string gameDirectory)
-        => gameDirectory is Constants._FN_LIVE_TRIGGER or Constants._VAL_LIVE_TRIGGER || GamePath.IsAllowed(gameDirectory) && (Directory.Exists(gameDirectory) || AndroidPackage.IsPackage(gameDirectory));
+        => gameDirectory is Constants._FN_LIVE_TRIGGER /* or Constants._VAL_LIVE_TRIGGER */ || GamePath.IsAllowed(gameDirectory) && (Directory.Exists(gameDirectory) || AndroidPackage.IsPackage(gameDirectory));
 
     public static string GetGameName(string path)
     {
@@ -298,10 +298,12 @@ public static partial class GameDiscoveryService
         return game;
     }
 
+    public static bool IsLiveGame(string path) => path is Constants._FN_LIVE_TRIGGER or Constants._VAL_LIVE_TRIGGER;
+
     public static IEnumerable<GameSettings> LiveGames()
     {
         yield return GameSettings.Default("Fortnite [LIVE]", Constants._FN_LIVE_TRIGGER, ue: EGame.GAME_UE6_0);
-        yield return GameSettings.Default("VALORANT [LIVE]", Constants._VAL_LIVE_TRIGGER, ue: EGame.GAME_Valorant);
+        // yield return GameSettings.Default("VALORANT [LIVE]", Constants._VAL_LIVE_TRIGGER, ue: EGame.GAME_Valorant);
     }
 
     public static IEnumerable<GameSettings> DiscoverGames()

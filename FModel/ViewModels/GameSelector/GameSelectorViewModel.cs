@@ -20,14 +20,16 @@ public class GameSelectorViewModel : ViewModel
     public GameSelectorViewModel(string gameDirectory)
     {
         var library = UserSettings.Default.PerDirectory;
+
+        foreach (var settings in library.Values.Where(x => !GameDiscoveryService.IsLiveGame(x.GameDirectory)))
+            Games.Add(new GameProfileViewModel(settings));
+
         foreach (var live in GameDiscoveryService.LiveGames())
         {
             live.AddedUtc = null;
             library.TryAdd(live.GameDirectory, live);
+            Games.Add(new GameProfileViewModel(library[live.GameDirectory]));
         }
-
-        foreach (var settings in library.Values)
-            Games.Add(new GameProfileViewModel(settings));
 
         Initial = Find(gameDirectory);
         if (Initial == null && GameDiscoveryService.IsGameDirectoryAvailable(gameDirectory))

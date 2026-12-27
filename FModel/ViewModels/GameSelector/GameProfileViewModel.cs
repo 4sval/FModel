@@ -32,7 +32,7 @@ public sealed class GameProfileViewModel : ViewModel
     public bool IsNew => _original == null;
     public bool IsSaved => !IsNew;
     public bool IsCurrent { get; internal set; }
-    public bool IsLive => OriginalDirectory is Constants._FN_LIVE_TRIGGER or Constants._VAL_LIVE_TRIGGER;
+    public bool IsLive => GameDiscoveryService.IsLiveGame(OriginalDirectory);
     public bool CanRemove => IsSaved && !IsLive;
     public bool CanChangeDirectory => !IsLive;
 

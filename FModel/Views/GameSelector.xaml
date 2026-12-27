@@ -3,6 +3,7 @@
         xmlns:ui="clr-namespace:AdonisUI.Controls;assembly=AdonisUI"
         xmlns:adonis="clr-namespace:AdonisUI;assembly=AdonisUI"
         xmlns:extensions="clr-namespace:AdonisUI.Extensions;assembly=AdonisUI"
+        xmlns:converters="clr-namespace:FModel.Views.Resources.Converters"
         xmlns:controls="clr-namespace:FModel.Views.Resources.Controls" Title="Game Selector" TitleVisibility="Collapsed"
         IconVisibility="Collapsed" WindowStartupLocation="CenterScreen" Width="1390" Height="770" MinWidth="930"
         MinHeight="540" FontSize="13" Background="#2A2A35" Foreground="#FAFAFD" AllowDrop="True" Loaded="OnLoaded"
@@ -26,7 +27,7 @@
         </Grid.RowDefinitions>
         <StackPanel Margin="16,6,16,12">
             <TextBlock Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
-                    Text="Select a game to open, edit its profile, or drop a game folder here to add it."
+                    Text="Select a game to open, edit its profile, or drag &amp; drop a game folder here to add it."
                     Margin="0,0,0,14" />
             <TextBox x:Name="Search" Height="44" Background="{StaticResource Panel}" Foreground="White"
                     CaretBrush="White" VerticalContentAlignment="Center" Padding="0" TextChanged="OnSearch"
@@ -146,7 +147,7 @@
                                         <Setter.Value>
                                             <ControlTemplate TargetType="GroupItem">
                                                 <StackPanel>
-                                                    <ToggleButton x:Name="Header"
+                                                    <ToggleButton x:Name="PART_Header"
                                                             Template="{StaticResource SectionHeader}"
                                                             Loaded="OnSectionLoaded" DataContextChanged="OnSectionChanged"
                                                             Click="OnSectionClick"
@@ -154,7 +155,7 @@
                                                     <ItemsPresenter x:Name="Rows" />
                                                 </StackPanel>
                                                 <ControlTemplate.Triggers>
-                                                    <Trigger SourceName="Header" Property="IsChecked" Value="False">
+                                                    <Trigger SourceName="PART_Header" Property="IsChecked" Value="False">
                                                         <Setter TargetName="Rows" Property="Visibility"
                                                                 Value="Collapsed" />
                                                     </Trigger>
@@ -211,8 +212,6 @@
                                     <ColumnDefinition Width=".8*" MinWidth="70" />
                                     <ColumnDefinition Width="37" />
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.ColumnSpan="5" Height="1" VerticalAlignment="Bottom"
-                                        Background="{StaticResource Divider}" />
                                 <DockPanel Margin="2,0,10,0">
                                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Cover}"
                                             Width="72" Height="72" Margin="0,0,12,0" />
@@ -299,7 +298,7 @@
                                                         <Setter Property="IsEnabled" Value="False" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsLive}" Value="True">
-                                                        <Setter Property="IsEnabled" Value="False" />
+                                                        <Setter Property="Visibility" Value="Collapsed" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -313,6 +312,16 @@
                                                 Width="13" Height="14" />
                                     </Button>
                                 </StackPanel>
+                                <Border Grid.ColumnSpan="5" Height="1" VerticalAlignment="Bottom"
+                                        Background="{StaticResource Divider}">
+                                    <Border.Visibility>
+                                        <MultiBinding Converter="{x:Static converters:GroupDividerVisibilityConverter.Instance}">
+                                            <Binding />
+                                            <Binding Path="DataContext.Items" RelativeSource="{RelativeSource AncestorType=GroupItem}" />
+                                            <Binding Path="DataContext.Items.Count" RelativeSource="{RelativeSource AncestorType=GroupItem}" />
+                                        </MultiBinding>
+                                    </Border.Visibility>
+                                </Border>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -485,13 +494,29 @@
                             </UniformGrid>
                         </Grid>
                         <Border Grid.Row="4" VerticalAlignment="Top" Margin="0,10,0,0"
-                                Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Background="#333340" CornerRadius="5" Padding="10">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsNew}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsLive}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <DockPanel>
                                 <Path Data="{StaticResource FolderWarningIcon}" Fill="#FFAD2C" Width="24" Height="24"
                                         Stretch="Uniform" VerticalAlignment="Top" Margin="0,0,12,0" />
                                 <TextBlock TextWrapping="Wrap"
+                                        Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibilityConverter}}"
                                         Text="FModel scans the selected directory and its subfolders as soon as you choose it, before you add the game." />
+                                <TextBlock TextWrapping="Wrap"
+                                        Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Text="Live profiles stream game files on demand. You need an internet connection, but you don't need to install the game." />
                             </DockPanel>
                         </Border>
                         <Border Grid.Row="5" Style="{StaticResource ProfileFooter}"

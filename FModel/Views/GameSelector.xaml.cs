@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using CUE4Parse.MappingsProvider.Usmap;
 using FModel.Extensions;
 using FModel.Integrations;
@@ -40,6 +41,7 @@ public partial class GameSelector
     private string _sort = nameof(GameProfileViewModel.Name);
     private ListSortDirection _direction;
     private bool _refreshing;
+    private double? _pinOffset;
 
     private GameProfileViewModel Current => Editor.DataContext as GameProfileViewModel;
 
@@ -129,6 +131,9 @@ public partial class GameSelector
 
     private void OnViewportChanged(object sender, ScrollChangedEventArgs e)
     {
+        if (_pinOffset is { } offset && e.OriginalSource is ScrollViewer viewer && Math.Abs(e.VerticalOffset - Math.Min(offset, viewer.ScrollableHeight)) > 0.5)
+            Games.FindVisualChild<VirtualizingStackPanel>().SetVerticalOffset(offset);
+
         if (e.ViewportWidthChange != 0 && e.ViewportWidth > 0)
             HeaderViewport.Width = e.ViewportWidth;
     }
@@ -473,7 +478,7 @@ public partial class GameSelector
         catch (Exception ex)
         {
             Log.Error(ex, "Mapping generation failed for {Directory}", path);
-            Notice.Text = "Mapping generation failed. Its expected for protected games.";
+            Notice.Text = "Mapping generation failed. It's expected for protected games.";
         }
         finally
         {
@@ -590,9 +595,27 @@ public partial class GameSelector
 
     private void OnPin(object sender, RoutedEventArgs e)
     {
-        var game = (GameProfileViewModel) ((Button) sender).DataContext;
-        game.TogglePin();
-        Refresh();
+        var button = (Button) sender;
+        var game = (GameProfileViewModel) button.DataContext;
+        var library = (IEditableCollectionView) _model.Library;
+        var selected = Games.SelectedItem;
+
+        // Keep the viewport anchored during regrouping, before WPF renders the new rows
+        _pinOffset = button.FindAncestor<ScrollViewer>().VerticalOffset;
+        _refreshing = true;
+        try
+        {
+            library.EditItem(game);
+            game.TogglePin();
+            library.CommitEdit();
+            Games.SelectedItem = selected;
+        }
+        finally
+        {
+            _refreshing = false;
+            Dispatcher.InvokeAsync(() => _pinOffset = null, DispatcherPriority.ContextIdle);
+        }
+
         SaveLibrary();
     }
 
