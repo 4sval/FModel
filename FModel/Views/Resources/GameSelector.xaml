@@ -9,6 +9,15 @@
     <SolidColorBrush x:Key="RemovalRow" Color="{StaticResource RemovalColor}" Opacity=".25" />
     <SolidColorBrush x:Key="Panel" Color="#252530" />
     <SolidColorBrush x:Key="Divider" Color="#393945" />
+    <Style x:Key="LibrarySurface" TargetType="FrameworkElement">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value=".5" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Overlay the scrollbar in the editor padding so opening it never changes the field widths -->
     <ControlTemplate x:Key="ProfileScrollViewer" TargetType="ScrollViewer">
         <Grid>
@@ -142,6 +151,14 @@
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.RecentlyAdded}">
                                     <Setter Property="Data" Value="{StaticResource UpdateIcon}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Name}" Value="{x:Static selector:EGameSection.Inactive}">
+                                    <Setter Property="Data" Value="{StaticResource FolderWarningIcon}" />
+                                    <Setter Property="RenderTransform">
+                                        <Setter.Value>
+                                            <TranslateTransform X="1" Y="1.5" />
+                                        </Setter.Value>
+                                    </Setter>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>

@@ -18,7 +18,8 @@ public enum EGameSection
     [Description("Pinned")] Pinned,
     [Description("Recently Added")] RecentlyAdded,
     [Description("All Games")] AllGames,
-    [Description("Live")] Live
+    [Description("Live")] Live,
+    [Description("Inactive")] Inactive
 }
 
 public sealed class GameProfileViewModel : ViewModel
@@ -44,13 +45,14 @@ public sealed class GameProfileViewModel : ViewModel
     public EGameSection Section => this switch
     {
         { IsLive: true } => EGameSection.Live,
+        { Summary.Missing: true } => EGameSection.Inactive,
         { Pinned: true } => EGameSection.Pinned,
         _ when RecentUntil > DateTime.UtcNow => EGameSection.RecentlyAdded,
         _ => EGameSection.AllGames
     };
 
     public bool KeyChanged => Aes != _saved.Aes && (Key == null || Helper.FixKey(_saved.Aes) != Helper.FixKey(Aes));
-    private bool MappingChanged => Mapping != _saved.Mapping;
+    public bool MappingChanged => Mapping != _saved.Mapping;
     public bool HasChanges => IsSaved && Fields != _saved;
 
     private bool _pinned;

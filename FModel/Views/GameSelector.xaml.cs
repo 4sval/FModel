@@ -76,7 +76,7 @@ public partial class GameSelector
 
         await Task.WhenAll(_model.Games.Select(game => Inspect(game, initial: true)));
 
-        if (!_lifetime.IsCancellationRequested && _sort == nameof(GameProfileViewModel.SizeBytes))
+        if (!_lifetime.IsCancellationRequested && (_sort == nameof(GameProfileViewModel.SizeBytes) || _model.Games.Any(game => game.Section == EGameSection.Inactive)))
             Refresh();
     }
 
@@ -352,8 +352,7 @@ public partial class GameSelector
         AddActions.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
         GameActions.Visibility = browsing ? Visibility.Visible : Visibility.Collapsed;
 
-        Search.IsEnabled = Headers.IsEnabled = !detecting;
-        Games.IsEnabled = !detecting && !adding;
+        LibraryPanel.IsEnabled = !detecting && !adding;
         Actions.IsEnabled = browsing;
     }
 
@@ -396,11 +395,12 @@ public partial class GameSelector
                 if (path != game.Directory || icon != game.IconPath || token.IsCancellationRequested)
                     return;
 
+                var previousSection = game.Section;
                 game.Summary = summary;
                 if (game == _editing && Current.Directory == path && Current.IconPath == icon)
                     Current.Summary = summary;
 
-                if (!initial && _sort == nameof(GameProfileViewModel.SizeBytes) && _model.Games.Contains(game))
+                if (!initial && (game.Section != previousSection || _sort == nameof(GameProfileViewModel.SizeBytes)) && _model.Games.Contains(game))
                     Refresh();
             }
             finally
@@ -450,6 +450,7 @@ public partial class GameSelector
     {
         if (IsRemoving || _detection != null || !Editor.IsEnabled)
             return;
+
         if (directory.Length > 0 && !GamePath.IsAllowed(directory))
         {
             Notice.Text = GamePath.Warning;
@@ -526,6 +527,19 @@ public partial class GameSelector
             _ = Inspect(game);
     }
 
+    public GameProfileViewModel MappingDropTarget => Editor.IsVisible && Editor.IsEnabled ? Current : null;
+    public GameSettings ActiveMappingTarget => Empty.IsVisible && IsEnabled ? UserSettings.Default.CurrentDir : null;
+
+    public void OnMappingApplied(string path)
+    {
+        if (ActiveMappingTarget is not { } active)
+            return;
+
+        _model.Find(active.GameDirectory)?.SaveMapping(path);
+        Notice.Text = $"Applied {Path.GetFileName(path)} to {active.GameName}.";
+        SaveLibrary();
+    }
+
     private void OnMapping(object sender, RoutedEventArgs e)
     {
         if (SettingsView.BrowseMappingFile(this, Current.Mapping) is { } path)
@@ -541,7 +555,7 @@ public partial class GameSelector
         var version = game.Version;
         var previous = game.Mapping;
 
-        Editor.IsEnabled = Games.IsEnabled = Actions.IsEnabled = Search.IsEnabled = Accept.IsEnabled = false;
+        Editor.IsEnabled = LibraryPanel.IsEnabled = Actions.IsEnabled = Accept.IsEnabled = false;
         MappingSpinner.Visibility = Visibility.Visible;
         Notice.Text = "";
 
@@ -578,8 +592,8 @@ public partial class GameSelector
         finally
         {
             MappingSpinner.Visibility = Visibility.Collapsed;
-            Editor.IsEnabled = Search.IsEnabled = true;
-            Games.IsEnabled = Actions.IsEnabled = _draft == null;
+            Editor.IsEnabled = true;
+            LibraryPanel.IsEnabled = Actions.IsEnabled = _draft == null;
             UpdateEditorActions();
         }
     }
@@ -666,20 +680,26 @@ public partial class GameSelector
         if (rescan)
             _ = Inspect(game);
 
-        if (!result.ReloadAes)
+        if (!result.ReloadAes && !result.ReloadMappings)
             return;
 
         var app = ApplicationService.ApplicationView;
         IsEnabled = false;
         try
         {
-            if (!await app.ReloadAes())
+            if (result.ReloadMappings)
+            {
+                await app.CUE4Parse.InitMappings();
+                app.RefreshAssetResolution();
+            }
+
+            if (result.ReloadAes && !await app.ReloadAes())
                 Notice.Text = "Could not reload the game archives.";
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Unable to reload game archives");
-            Notice.Text = "Could not reload the game archives.";
+            Log.Error(ex, "Unable to reload active game settings");
+            Notice.Text = "Profile saved, but the active game settings could not be reloaded.";
         }
         finally
         {
@@ -917,7 +937,7 @@ public partial class GameSelector
             return;
         }
 
-        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        if (Search.IsEnabled && e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
             Search.Focus();
             Search.SelectAll();

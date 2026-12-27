@@ -67,7 +67,7 @@ public class GameSelectorViewModel : ViewModel
         }
     }
 
-    public readonly record struct SaveProfileResult(GameProfileViewModel Game, bool ReloadAes);
+    public readonly record struct SaveProfileResult(GameProfileViewModel Game, bool ReloadAes, bool ReloadMappings);
 
     public SaveProfileResult SaveProfile(GameProfileViewModel edit, GameProfileViewModel original = null)
     {
@@ -101,14 +101,19 @@ public class GameSelectorViewModel : ViewModel
         Games.Add(saved);
 
         var current = preferences.CurrentDir;
-        var reloadAes = saved.IsCurrent && edit.KeyChanged && current != null && SamePath(current.GameDirectory, settings.GameDirectory);
+        var active = saved.IsCurrent && current != null && SamePath(current.GameDirectory, settings.GameDirectory);
+        var reloadAes = active && edit.KeyChanged;
+        var reloadMappings = active && edit.MappingChanged && current.UeVersion == saved.Version;
+        if (reloadMappings)
+            current.SaveMapping(saved.Mapping);
+
         if (reloadAes)
         {
             current.AesKeys = settings.AesKeys;
             current.LastAesReload = settings.LastAesReload;
         }
 
-        return new SaveProfileResult(saved, reloadAes);
+        return new SaveProfileResult(saved, reloadAes, reloadMappings);
     }
 
     public void RemoveProfile(GameProfileViewModel game)

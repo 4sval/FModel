@@ -102,7 +102,7 @@ public class ThreadWorkerViewModel : ViewModel
                         case MappingException:
                             FLogger.Append(ELog.Error, () =>
                             {
-                                FLogger.Text("Package has unversioned properties but mapping file (.usmap) is missing, can't serialize. Try to generate in FModel settings or see: ", Constants.WHITE);
+                                FLogger.Text("Package has unversioned properties but mapping file (.usmap) is missing, can't serialize. Try to generate one in FModel settings or see: ", Constants.WHITE);
                                 FLogger.Link("→ link ←", Constants.MAPPING_ISSUE_LINK, true);
                             });
                             break;

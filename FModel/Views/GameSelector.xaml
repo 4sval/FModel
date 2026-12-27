@@ -30,6 +30,7 @@
                     Text="Select a game to open, edit its profile, or drag &amp; drop a game folder here to add it."
                     Margin="0,0,0,14" />
             <TextBox x:Name="Search" Height="44" Background="{StaticResource Panel}" Foreground="White"
+                    Style="{StaticResource LibrarySurface}" IsEnabled="{Binding IsEnabled, ElementName=LibraryPanel}"
                     CaretBrush="White" VerticalContentAlignment="Center" Padding="0" TextChanged="OnSearch"
                     AutomationProperties.Name="Search games">
                 <TextBox.Template>
@@ -92,7 +93,7 @@
                 <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="43*" MinWidth="365" />
             </Grid.ColumnDefinitions>
-            <Grid Background="{StaticResource Panel}">
+            <Grid x:Name="LibraryPanel" Background="{StaticResource Panel}" Style="{StaticResource LibrarySurface}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="42" />
                     <RowDefinition />
@@ -472,7 +473,7 @@
                             <TextBlock Text="UE Version" Grid.Row="2" VerticalAlignment="Center" />
                             <TextBlock Text="Mapping" Grid.Row="3" VerticalAlignment="Center" />
                             <TextBlock Text="Compression" Grid.Row="4" VerticalAlignment="Center" />
-                            <TextBlock Text="AES key" Grid.Row="5" VerticalAlignment="Center" />
+                            <TextBlock Text="AES Key" Grid.Row="5" VerticalAlignment="Center" />
                             <TextBlock Text="Icon" Grid.Row="6" VerticalAlignment="Center" />
                             <TextBox x:Name="GameName" Grid.Column="1" Style="{StaticResource Field}"
                                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
@@ -521,7 +522,7 @@
                                     TextWrapping="NoWrap" AcceptsReturn="False" FontFamily="Consolas" Padding="5,0"
                                     HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                     Text="{Binding Aes, UpdateSourceTrigger=PropertyChanged}"
-                                    AutomationProperties.Name="AES key" SpellCheck.IsEnabled="False" />
+                                    AutomationProperties.Name="AES Key" SpellCheck.IsEnabled="False" />
                             <UniformGrid Grid.Row="6" Grid.Column="1" Columns="2">
                                 <Button Content="Change Icon" Margin="0,0,5,0" Click="OnIcon" />
                                 <Button Content="Reset Icon" ToolTip="Use the game executable icon" Margin="5,0,0,0"
