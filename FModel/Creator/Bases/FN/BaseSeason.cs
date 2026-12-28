@@ -109,34 +109,34 @@ public class BaseSeason : UCreator
     }
 
     private const int _DEFAULT_AREA_SIZE = 80;
-    private readonly SKPaint _headerPaint = new()
+    private readonly TextStyle _headerPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Typeface = Utils.Typefaces.Bundle, TextSize = 50,
-        TextAlign = SKTextAlign.Center, Color = SKColor.Parse("#262630")
+        Font = { Typeface = Utils.Typefaces.Bundle, Size = 50 },
+        Paint = { Color = SKColor.Parse("#262630") },
+        TextAlign = SKTextAlign.Center
     };
 
     public void DrawHeader(SKCanvas c)
     {
-        c.DrawRect(new SKRect(0, 0, Width, Height), _headerPaint);
+        c.DrawRect(new SKRect(0, 0, Width, Height), _headerPaint.Paint);
 
-        _headerPaint.Shader = SKShader.CreateRadialGradient(new SKPoint(Width / 2, _headerHeight / 2), Width / 5 * 4,
+        _headerPaint.Paint.Shader = SKShader.CreateRadialGradient(new SKPoint(Width / 2, _headerHeight / 2), Width / 5 * 4,
             new[] { SKColors.SkyBlue.WithAlpha(50), SKColors.Blue.WithAlpha(50) }, SKShaderTileMode.Clamp);
-        c.DrawRect(new SKRect(0, 0, Width, Height), _headerPaint);
+        c.DrawRect(new SKRect(0, 0, Width, Height), _headerPaint.Paint);
 
-        _headerPaint.Shader = SKShader.CreateLinearGradient(new SKPoint(Width / 2, _headerHeight), new SKPoint(Width / 2, 75),
+        _headerPaint.Paint.Shader = SKShader.CreateLinearGradient(new SKPoint(Width / 2, _headerHeight), new SKPoint(Width / 2, 75),
             new[] { SKColors.Black.WithAlpha(25), SKColors.Blue.WithAlpha(0) }, SKShaderTileMode.Clamp);
-        c.DrawRect(new SKRect(0, 75, Width, _headerHeight), _headerPaint);
+        c.DrawRect(new SKRect(0, 75, Width, _headerHeight), _headerPaint.Paint);
 
-        _headerPaint.Shader = null;
-        _headerPaint.Color = SKColors.White;
+        _headerPaint.Paint.Shader = null;
+        _headerPaint.Paint.Color = SKColors.White;
         while (_headerPaint.MeasureText(DisplayName) > Width)
         {
-            _headerPaint.TextSize -= 1;
+            _headerPaint.Font.Size -= 1;
         }
 
-        var shaper = new CustomSKShaper(_headerPaint.Typeface);
-        c.DrawShapedText(shaper, DisplayName, Width / 2f, _headerHeight / 2f + _headerPaint.TextSize / 2 - 10, _headerPaint);
+        using var shaper = new CustomSKShaper(_headerPaint.Font.Typeface);
+        _headerPaint.DrawShapedText(c, shaper, DisplayName, Width / 2f, _headerHeight / 2f + _headerPaint.Font.Size / 2 - 10);
     }
 
     private void DrawBookSchedule(SKCanvas c)

@@ -31,7 +31,7 @@ public static class ImageExtensions
         var height = Math.Max(1, (int) (bitmap.Height * scale));
         using var pixels = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
 
-        if (!bitmap.ScalePixels(pixels, SKFilterQuality.Low))
+        if (!bitmap.ScalePixels(pixels, new SKSamplingOptions(SKFilterMode.Linear)))
             return null;
 
         var image = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Pbgra32,

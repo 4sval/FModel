@@ -40,30 +40,28 @@ public abstract class UCreator
     }
 
     private const int _STARTER_TEXT_POSITION = 380, _NAME_TEXT_SIZE = 45, _BOTTOM_TEXT_SIZE = 15;
-    protected readonly SKPaint DisplayNamePaint = new()
+    protected readonly TextStyle DisplayNamePaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Typeface = Utils.Typefaces.DisplayName, TextSize = _NAME_TEXT_SIZE,
-        Color = SKColors.White, TextAlign = SKTextAlign.Center
+        Font = { Typeface = Utils.Typefaces.DisplayName, Size = _NAME_TEXT_SIZE },
+        Paint = { Color = SKColors.White },
+        TextAlign = SKTextAlign.Center
     };
-    protected readonly SKPaint DescriptionPaint = new()
+    protected readonly TextStyle DescriptionPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Typeface = Utils.Typefaces.Description, TextSize = 13,
-        Color = SKColors.White
+        Font = { Typeface = Utils.Typefaces.Description, Size = 13 },
+        Paint = { Color = SKColors.White }
     };
     protected readonly SKPaint ImagePaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High
+        IsAntialias = true
     };
     private readonly SKPaint _textBackgroundPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High, Color = new SKColor(0, 0, 50, 75)
+        IsAntialias = true, Color = new SKColor(0, 0, 50, 75)
     };
-    private readonly SKPaint _shortDescriptionPaint = new()
+    private readonly TextStyle _shortDescriptionPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Color = SKColors.White
+        Paint = { Color = SKColors.White }
     };
 
     public void DrawBackground(SKCanvas c)
@@ -78,14 +76,14 @@ public abstract class UCreator
         c.DrawRect(new SKRect(0, 0, Width, Height),
             new SKPaint
             {
-                IsAntialias = true, FilterQuality = SKFilterQuality.High,
+                IsAntialias = true,
                 Shader = SKShader.CreateLinearGradient(
                     new SKPoint(Width / 2, Height), new SKPoint(Width, Height / 4), Border, SKShaderTileMode.Clamp)
             });
 
         if (this is BaseIcon { SeriesBackground: { } } baseIcon)
             c.DrawBitmap(baseIcon.SeriesBackground, new SKRect(baseIcon.Margin, baseIcon.Margin, baseIcon.Width - baseIcon.Margin,
-                baseIcon.Height - baseIcon.Margin), ImagePaint);
+                baseIcon.Height - baseIcon.Margin), Utils.ImageSampling, ImagePaint);
         else
         {
             switch (Style)
@@ -95,21 +93,21 @@ public abstract class UCreator
                     c.DrawRect(new SKRect(Margin, Margin, Width - Margin, Height - Margin),
                         new SKPaint
                         {
-                            IsAntialias = true, FilterQuality = SKFilterQuality.High,
+                            IsAntialias = true,
                             Shader = SKShader.CreateLinearGradient(new SKPoint(Width / 2, Height), new SKPoint(Width, Height / 4),
                                 new[] { Background[reverse ? 0 : 1].WithAlpha(150), Border[0] }, SKShaderTileMode.Clamp)
                         });
                     if (string.IsNullOrEmpty(DisplayName) && string.IsNullOrEmpty(Description)) return;
 
-                    var pathTop = new SKPath { FillType = SKPathFillType.EvenOdd };
-                    pathTop.MoveTo(Margin, Margin);
-                    pathTop.LineTo(Margin + Width / 17 * 10, Margin);
-                    pathTop.LineTo(Margin, Margin + Height / 17);
-                    pathTop.Close();
+                    using var pathTopBuilder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+                    pathTopBuilder.MoveTo(Margin, Margin);
+                    pathTopBuilder.LineTo(Margin + Width / 17 * 10, Margin);
+                    pathTopBuilder.LineTo(Margin, Margin + Height / 17);
+                    pathTopBuilder.Close();
+                    using var pathTop = pathTopBuilder.Detach();
                     c.DrawPath(pathTop, new SKPaint
                     {
                         IsAntialias = true,
-                        FilterQuality = SKFilterQuality.High,
                         Color = Background[1].WithAlpha(75)
                     });
                     break;
@@ -119,7 +117,7 @@ public abstract class UCreator
                     c.DrawRect(new SKRect(Margin, Margin, Width - Margin, Height - Margin),
                         new SKPaint
                         {
-                            IsAntialias = true, FilterQuality = SKFilterQuality.High,
+                            IsAntialias = true,
                             Shader = SKShader.CreateRadialGradient(new SKPoint(Width / 2, Height / 2), Width / 5 * 4,
                                 new[] { Background[reverse ? 0 : 1], Background[reverse ? 1 : 0] },
                                 SKShaderTileMode.Clamp)
@@ -131,7 +129,7 @@ public abstract class UCreator
     }
 
     protected void DrawPreview(SKCanvas c)
-        => c.DrawBitmap(Preview ?? DefaultPreview, new SKRect(Margin, Margin, Width - Margin, Height - Margin), ImagePaint);
+        => c.DrawBitmap(Preview ?? DefaultPreview, new SKRect(Margin, Margin, Width - Margin, Height - Margin), Utils.ImageSampling, ImagePaint);
 
     protected void DrawTextBackground(SKCanvas c)
     {
@@ -140,12 +138,13 @@ public abstract class UCreator
         {
             case EIconStyle.Flat:
             {
-                var pathBottom = new SKPath { FillType = SKPathFillType.EvenOdd };
-                pathBottom.MoveTo(Margin, Height - Margin);
-                pathBottom.LineTo(Margin, Height - Margin - Height / 17 * 2.5f);
-                pathBottom.LineTo(Width - Margin, Height - Margin - Height / 17 * 4.5f);
-                pathBottom.LineTo(Width - Margin, Height - Margin);
-                pathBottom.Close();
+                using var pathBottomBuilder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+                pathBottomBuilder.MoveTo(Margin, Height - Margin);
+                pathBottomBuilder.LineTo(Margin, Height - Margin - Height / 17 * 2.5f);
+                pathBottomBuilder.LineTo(Width - Margin, Height - Margin - Height / 17 * 4.5f);
+                pathBottomBuilder.LineTo(Width - Margin, Height - Margin);
+                pathBottomBuilder.Close();
+                using var pathBottom = pathBottomBuilder.Detach();
                 c.DrawPath(pathBottom, _textBackgroundPaint);
                 break;
             }
@@ -161,11 +160,11 @@ public abstract class UCreator
 
         while (DisplayNamePaint.MeasureText(DisplayName) > Width - Margin * 2)
         {
-            DisplayNamePaint.TextSize -= 1;
+            DisplayNamePaint.Font.Size -= 1;
         }
 
-        var shaper = new CustomSKShaper(DisplayNamePaint.Typeface);
-        var shapedText = shaper.Shape(DisplayName, DisplayNamePaint);
+        using var shaper = new CustomSKShaper(DisplayNamePaint.Font.Typeface);
+        var shapedText = shaper.Shape(DisplayName, DisplayNamePaint.Font);
         var x = Width / 2f;
         var y = _STARTER_TEXT_POSITION + _NAME_TEXT_SIZE;
 
@@ -186,7 +185,7 @@ public abstract class UCreator
         c.DrawRect(new SKRect(Margin, _STARTER_TEXT_POSITION, Width - Margin, y), new SKPaint { Color = SKColors.Blue, IsStroke = true });
 #endif
 
-        c.DrawShapedText(shaper, DisplayName, x, y, DisplayNamePaint);
+        DisplayNamePaint.DrawShapedText(c, shaper, DisplayName, x, y);
     }
 
     protected void DrawDescription(SKCanvas c)
@@ -211,17 +210,19 @@ public abstract class UCreator
         if (string.IsNullOrEmpty(text)) return;
 
         _shortDescriptionPaint.TextAlign = side;
-        _shortDescriptionPaint.TextSize = Utils.Typefaces.Bottom == null ? 15 : 13;
+        _shortDescriptionPaint.Font.Size = Utils.Typefaces.Bottom == null ? 15 : 13;
         switch (side)
         {
             case SKTextAlign.Left:
-                _shortDescriptionPaint.Typeface = Utils.Typefaces.Bottom ?? Utils.Typefaces.DisplayName;
-                var shaper = new CustomSKShaper(_shortDescriptionPaint.Typeface);
-                c.DrawShapedText(shaper, text, Margin * 2.5f, Width - Margin * 2.5f, _shortDescriptionPaint);
+            {
+                _shortDescriptionPaint.Font.Typeface = Utils.Typefaces.Bottom ?? Utils.Typefaces.DisplayName;
+                using var shaper = new CustomSKShaper(_shortDescriptionPaint.Font.Typeface);
+                _shortDescriptionPaint.DrawShapedText(c, shaper, text, Margin * 2.5f, Width - Margin * 2.5f);
                 break;
+            }
             case SKTextAlign.Right:
-                _shortDescriptionPaint.Typeface = Utils.Typefaces.Bottom ?? Utils.Typefaces.Default;
-                c.DrawText(text, Width - Margin * 2.5f, Width - Margin * 2.5f, _shortDescriptionPaint);
+                _shortDescriptionPaint.Font.Typeface = Utils.Typefaces.Bottom ?? Utils.Typefaces.Default;
+                _shortDescriptionPaint.DrawText(c, text, Width - Margin * 2.5f, Width - Margin * 2.5f);
                 break;
         }
     }

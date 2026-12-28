@@ -109,7 +109,7 @@ public partial class ImageMerger
             {
                 using (images[i])
                 {
-                    canvas.DrawBitmap(images[i], positions[i], new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true });
+                    canvas.DrawBitmap(images[i], positions[i], new SKSamplingOptions(SKCubicResampler.Mitchell), new SKPaint { IsAntialias = true });
                 }
             }
 

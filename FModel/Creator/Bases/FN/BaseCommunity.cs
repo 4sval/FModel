@@ -131,8 +131,8 @@ public class BaseCommunity : BaseIcon
     {
         if (_design.Rarities.TryGetValue(_rarityName, out var rarity))
         {
-            c.DrawBitmap(rarity.Background, 0, 0, ImagePaint);
-            c.DrawBitmap(rarity.Upper, 0, 0, ImagePaint);
+            c.DrawBitmap(rarity.Background, 0, 0, Utils.ImageSampling, ImagePaint);
+            c.DrawBitmap(rarity.Upper, 0, 0, Utils.ImageSampling, ImagePaint);
         }
         else
         {
@@ -147,7 +147,7 @@ public class BaseCommunity : BaseIcon
         _lowerDrawn = true;
         if (_design.Rarities.TryGetValue(_rarityName, out var rarity))
         {
-            c.DrawBitmap(rarity.Lower, 0, 0, ImagePaint);
+            c.DrawBitmap(rarity.Lower, 0, 0, Utils.ImageSampling, ImagePaint);
         }
         else
         {
@@ -160,30 +160,30 @@ public class BaseCommunity : BaseIcon
         if (string.IsNullOrEmpty(DisplayName)) return;
         if (_design.Fonts.TryGetValue(nameof(DisplayName), out var font))
         {
-            DisplayNamePaint.TextSize = font.FontSize;
-            DisplayNamePaint.TextScaleX = font.FontScale;
-            DisplayNamePaint.Color = font.FontColor;
-            DisplayNamePaint.TextSkewX = font.SkewValue;
+            DisplayNamePaint.Font.Size = font.FontSize;
+            DisplayNamePaint.Font.ScaleX = font.FontScale;
+            DisplayNamePaint.Paint.Color = font.FontColor;
+            DisplayNamePaint.Font.SkewX = font.SkewValue;
             DisplayNamePaint.TextAlign = font.Alignment;
             if (font.ShadowValue > 0)
-                DisplayNamePaint.ImageFilter = SKImageFilter.CreateDropShadow(2, 2, 4, 4, new SKColor(0, 0, 0, font.ShadowValue));
+                DisplayNamePaint.Paint.ImageFilter = SKImageFilter.CreateDropShadow(2, 2, 4, 4, new SKColor(0, 0, 0, font.ShadowValue));
             if (font.Typeface.TryGetValue(UserSettings.Default.AssetLanguage, out var path) ||
                 font.Typeface.TryGetValue(ELanguage.English, out path))
-                DisplayNamePaint.Typeface = Utils.Typefaces.OnTheFly(path);
+                DisplayNamePaint.Font.Typeface = Utils.Typefaces.OnTheFly(path);
 
             while (DisplayNamePaint.MeasureText(DisplayName) > Width - Margin * 2)
             {
-                DisplayNamePaint.TextSize -= 1;
+                DisplayNamePaint.Font.Size -= 1;
             }
 
-            var shaper = new CustomSKShaper(DisplayNamePaint.Typeface);
+            using var shaper = new CustomSKShaper(DisplayNamePaint.Font.Typeface);
             var x = font.Alignment switch
             {
                 SKTextAlign.Center => Width / 2f,
                 _ => font.X
             };
 
-            c.DrawShapedText(shaper, DisplayName, x, font.Y, DisplayNamePaint);
+            DisplayNamePaint.DrawShapedText(c, shaper, DisplayName, x, font.Y);
         }
         else
         {
@@ -196,23 +196,23 @@ public class BaseCommunity : BaseIcon
         if (string.IsNullOrEmpty(Description)) return;
         if (_design.Fonts.TryGetValue(nameof(Description), out var font))
         {
-            DescriptionPaint.TextSize = font.FontSize;
-            DescriptionPaint.TextScaleX = font.FontScale;
-            DescriptionPaint.Color = font.FontColor;
-            DescriptionPaint.TextSkewX = font.SkewValue;
+            DescriptionPaint.Font.Size = font.FontSize;
+            DescriptionPaint.Font.ScaleX = font.FontScale;
+            DescriptionPaint.Paint.Color = font.FontColor;
+            DescriptionPaint.Font.SkewX = font.SkewValue;
             DescriptionPaint.TextAlign = font.Alignment;
             if (font.ShadowValue > 0)
-                DescriptionPaint.ImageFilter = SKImageFilter.CreateDropShadow(2, 2, 4, 4, new SKColor(0, 0, 0, font.ShadowValue));
+                DescriptionPaint.Paint.ImageFilter = SKImageFilter.CreateDropShadow(2, 2, 4, 4, new SKColor(0, 0, 0, font.ShadowValue));
             if (font.Typeface.TryGetValue(UserSettings.Default.AssetLanguage, out var path) ||
                 font.Typeface.TryGetValue(ELanguage.English, out path))
-                DescriptionPaint.Typeface = Utils.Typefaces.OnTheFly(path);
+                DescriptionPaint.Font.Typeface = Utils.Typefaces.OnTheFly(path);
 
             while (DescriptionPaint.MeasureText(Description) > Width - Margin * 2)
             {
-                DescriptionPaint.TextSize -= 1;
+                DescriptionPaint.Font.Size -= 1;
             }
 
-            var shaper = new CustomSKShaper(DescriptionPaint.Typeface);
+            using var shaper = new CustomSKShaper(DescriptionPaint.Font.Typeface);
             var x = font.Alignment switch
             {
                 SKTextAlign.Center => Width / 2f,
@@ -221,7 +221,7 @@ public class BaseCommunity : BaseIcon
 
             if (font.MaxLineCount < 2)
             {
-                c.DrawShapedText(shaper, Description, x, font.Y, DescriptionPaint);
+                DescriptionPaint.DrawShapedText(c, shaper, Description, x, font.Y);
             }
             else
             {
@@ -244,25 +244,25 @@ public class BaseCommunity : BaseIcon
             DrawTextBackground(c);
         }
 
-        DisplayNamePaint.TextSize = font.FontSize;
-        DisplayNamePaint.TextScaleX = font.FontScale;
-        DisplayNamePaint.Color = font.FontColor;
-        DisplayNamePaint.TextSkewX = font.SkewValue;
+        DisplayNamePaint.Font.Size = font.FontSize;
+        DisplayNamePaint.Font.ScaleX = font.FontScale;
+        DisplayNamePaint.Paint.Color = font.FontColor;
+        DisplayNamePaint.Font.SkewX = font.SkewValue;
         DisplayNamePaint.TextAlign = font.Alignment;
         if (font.ShadowValue > 0)
-            DisplayNamePaint.ImageFilter = SKImageFilter.CreateDropShadow(2, 2, 4, 4, new SKColor(0, 0, 0, font.ShadowValue));
+            DisplayNamePaint.Paint.ImageFilter = SKImageFilter.CreateDropShadow(2, 2, 4, 4, new SKColor(0, 0, 0, font.ShadowValue));
         if (font.Typeface.TryGetValue(UserSettings.Default.AssetLanguage, out var path) ||
             font.Typeface.TryGetValue(ELanguage.English, out path))
-            DisplayNamePaint.Typeface = Utils.Typefaces.OnTheFly(path);
+            DisplayNamePaint.Font.Typeface = Utils.Typefaces.OnTheFly(path);
 
-        var shaper = new CustomSKShaper(DisplayNamePaint.Typeface);
+        using var shaper = new CustomSKShaper(DisplayNamePaint.Font.Typeface);
         var x = font.Alignment switch
         {
             SKTextAlign.Center => Width / 2f,
             _ => font.X
         };
 
-        c.DrawShapedText(shaper, text, x, font.Y, DisplayNamePaint);
+        DisplayNamePaint.DrawShapedText(c, shaper, text, x, font.Y);
     }
 
     private void DrawUserFacingFlags(SKCanvas c, bool customOnly)
@@ -270,7 +270,7 @@ public class BaseCommunity : BaseIcon
         if (UserFacingFlags == null || UserFacingFlags.Count < 1) return;
         if (customOnly)
         {
-            c.DrawBitmap(_design.GameplayTags.Custom, 0, 0, ImagePaint);
+            c.DrawBitmap(_design.GameplayTags.Custom, 0, 0, Utils.ImageSampling, ImagePaint);
         }
         else
         {

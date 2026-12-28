@@ -23,13 +23,13 @@ public class CustomSKShaper : SKShaper
         _font.SetFunctionsOpenType();
     }
 
-    public new Result Shape(Buffer buffer, float xOffset, float yOffset, SKPaint paint)
+    public new Result Shape(Buffer buffer, float xOffset, float yOffset, SKFont font)
     {
         if (buffer == null)
             throw new ArgumentNullException(nameof(buffer));
 
-        if (paint == null)
-            throw new ArgumentNullException(nameof(paint));
+        if (font == null)
+            throw new ArgumentNullException(nameof(font));
 
         // do the shaping
         _font.Shape(buffer);
@@ -40,8 +40,8 @@ public class CustomSKShaper : SKShaper
         var pos = buffer.GlyphPositions;
 
         // get the sizes
-        var textSizeY = paint.TextSize / _FONT_SIZE_SCALE;
-        var textSizeX = textSizeY * paint.TextScaleX;
+        var textSizeY = font.Size / _FONT_SIZE_SCALE;
+        var textSizeX = textSizeY * font.ScaleX;
 
         var points = new SKPoint[len];
         var clusters = new uint[len];
@@ -61,30 +61,16 @@ public class CustomSKShaper : SKShaper
         return new Result(codepoints, clusters, points, points[^1].X);
     }
 
-    public new Result Shape(string text, SKPaint paint) => Shape(text, 0, 0, paint);
+    public new Result Shape(string text, SKFont font) => Shape(text, 0, 0, font);
 
-    public new Result Shape(string text, float xOffset, float yOffset, SKPaint paint)
+    public new Result Shape(string text, float xOffset, float yOffset, SKFont font)
     {
         if (string.IsNullOrEmpty(text))
             return new Result();
 
         using var buffer = new Buffer();
-        switch (paint.TextEncoding)
-        {
-            case SKTextEncoding.Utf8:
-                buffer.AddUtf8(text);
-                break;
-            case SKTextEncoding.Utf16:
-                buffer.AddUtf16(text);
-                break;
-            case SKTextEncoding.Utf32:
-                buffer.AddUtf32(text);
-                break;
-            default:
-                throw new NotSupportedException("TextEncoding of type GlyphId is not supported.");
-        }
-
+        buffer.AddUtf8(text);
         buffer.GuessSegmentProperties();
-        return Shape(buffer, xOffset, yOffset, paint);
+        return Shape(buffer, xOffset, yOffset, font);
     }
 }

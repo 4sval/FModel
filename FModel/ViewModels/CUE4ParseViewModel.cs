@@ -1378,7 +1378,7 @@ public class CUE4ParseViewModel : ViewModel
 
                 var bitmap = new SKBitmap(size, size);
                 using var canvas = new SKCanvas(bitmap);
-                using var paint = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.Medium };
+                using var paint = new SKPaint { IsAntialias = true };
 
                 canvas.Scale(s);
                 canvas.Translate(-b.Left, -b.Top);

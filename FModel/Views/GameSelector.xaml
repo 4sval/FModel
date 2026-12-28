@@ -549,7 +549,7 @@
                                         Stretch="Uniform" VerticalAlignment="Top" Margin="0,0,12,0" />
                                 <TextBlock TextWrapping="Wrap"
                                         Visibility="{Binding IsNew, Converter={StaticResource BoolToVisibilityConverter}}"
-                                        Text="FModel scans the selected directory and its subfolders as soon as you choose it, before you add the game." />
+                                        Text="FModel scans the selected directory and its subfolders as soon as you choose it, before you add the game. The settings above are just the basic ones needed to get started. More advanced settings are available in a separate settings window after adding the game." />
                                 <TextBlock TextWrapping="Wrap"
                                         Visibility="{Binding IsLive, Converter={StaticResource BoolToVisibilityConverter}}"
                                         Text="Live profiles stream game files on demand. You need an internet connection, but you don't need to install the game." />

@@ -324,7 +324,7 @@ public class BaseIcon : UCreator
         var x = Margin * (int) 2.5;
         foreach (var flag in UserFacingFlags.Values.Where(flag => flag != null))
         {
-            c.DrawBitmap(flag.Resize(size), new SKPoint(x, Margin * (int) 2.5), ImagePaint);
+            c.DrawBitmap(flag.Resize(size), new SKPoint(x, Margin * (int) 2.5), Utils.ImageSampling, ImagePaint);
             x += size;
         }
     }

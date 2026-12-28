@@ -148,8 +148,8 @@
     <PackageReference Include="RestSharp" Version="114.0.0" />
     <PackageReference Include="Serilog" Version="4.3.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
-    <PackageReference Include="SkiaSharp.HarfBuzz" Version="[2.88.9]" />
-    <PackageReference Include="Svg.Skia" Version="[4.8.0]" /> <!--because of skia 3.0 in newer versions-->
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="[4.159.0]" />
+    <PackageReference Include="Svg.Skia" Version="[6.0.0]" />
     <PackageReference Include="VirtualizingWrapPanel" Version="2.5.1" />
   </ItemGroup>
 
