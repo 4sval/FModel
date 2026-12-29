@@ -79,7 +79,7 @@ public sealed class FolderTree : ListBox
             {
                 ToggleFolder(folder);
             }
-            else if (folder.AssetsList.Assets.Count > 0)
+            else if (folder.AssetsList.Count > 0)
             {
                 OpenAssets?.Invoke(this, EventArgs.Empty);
             }
@@ -131,14 +131,14 @@ public sealed class FolderTree : ListBox
                 }
                 break;
             case Key.Enter:
-                if ((folder.IsExpanded || folder.Folders.Count == 0) && folder.AssetsList.Assets.Count > 0)
+                if ((folder.IsExpanded || folder.Folders.Count == 0) && folder.AssetsList.Count > 0)
                 {
                     e.Handled = true;
                     OpenAssets?.Invoke(this, EventArgs.Empty);
                     return;
                 }
 
-                while (folder.Folders.Count == 1 && folder.AssetsList.Assets.Count == 0)
+                while (folder.Folders.Count == 1 && folder.AssetsList.Count == 0)
                     folder = folder.Folders[0];
 
                 SelectFolder(folder);

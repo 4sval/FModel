@@ -12,10 +12,16 @@ namespace FModel.ViewModels;
 
 public class ExportOptionsViewModel : ViewModel
 {
+    private readonly OutputDirectorySettings _directories = new();
+    public OutputDirectorySettings Directories => OverrideOptions ? _directories : UserSettings.Default;
+
     public bool OverrideOptions
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value)) RaisePropertyChanged(nameof(Directories));
+        }
     }
 
     private DispatcherTimer? _feedbackTimer;
@@ -40,12 +46,6 @@ public class ExportOptionsViewModel : ViewModel
         }
     }
     public bool HasFeedback => FeedbackMessage != null;
-
-    public string OutputDirectory
-    {
-        get;
-        set => SetProperty(ref field, value);
-    }
 
     public bool ShowExportImmediatelyOption { get; }
     public bool ExportImmediately
@@ -209,7 +209,7 @@ public class ExportOptionsViewModel : ViewModel
 
     public void ResetToUserDefaults()
     {
-        OutputDirectory = UserSettings.Default.ModelDirectory;
+        _directories.CopyDirectoriesFrom(UserSettings.Default);
         SelectedMeshFormat = UserSettings.Default.MeshExportFormat;
         SelectedNaniteMeshFormat = UserSettings.Default.NaniteMeshExportFormat;
         IncludeDisabledMeshSections = UserSettings.Default.IncludeDisabledMeshSections;
@@ -240,7 +240,7 @@ public class ExportOptionsViewModel : ViewModel
 
     public void SaveAsUserDefaults()
     {
-        UserSettings.Default.ModelDirectory = OutputDirectory;
+        if (OverrideOptions) UserSettings.Default.CopyDirectoriesFrom(_directories);
         UserSettings.Default.MeshExportFormat = SelectedMeshFormat;
         UserSettings.Default.NaniteMeshExportFormat = SelectedNaniteMeshFormat;
         UserSettings.Default.IncludeDisabledMeshSections = IncludeDisabledMeshSections;
@@ -285,5 +285,8 @@ public class ExportOptionsViewModel : ViewModel
         TgaRleCompression,
         IncludeDisabledMeshSections,
         SelectedAnimatedTextureFormat
-    );
+    )
+    {
+        Directories = Directories.GetExportDirectories()
+    };
 }

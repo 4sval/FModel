@@ -107,7 +107,7 @@ public static class ClipboardExtensions
             using var rotated = new SKBitmap(new SKImageInfo(width, height, skBmp.ColorType));
             using var canvas = new SKCanvas(rotated);
             canvas.Scale(1, -1, 0, height / 2.0f);
-            canvas.DrawBitmap(skBmp, SKPoint.Empty);
+            canvas.DrawBitmap(skBmp, SKPoint.Empty, SKSamplingOptions.Default);
             canvas.Flush();
             bm32bData = rotated.Bytes;
         }

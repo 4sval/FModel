@@ -5,7 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
+using CUE4Parse.UE4.Versions;
 
 namespace FModel.Views.Resources.Controls;
 
@@ -77,6 +79,20 @@ public class FilterableComboBox : ComboBox
         SelectionChanged += (_, __) => shouldTriggerSelectedItemChanged = true;
 
         SelectionEffectivelyChanged += (_, o) => EffectivelySelectedItem = o;
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnPreviewMouseWheel(e);
+        if (e.Handled || IsDropDownOpen || !IsKeyboardFocusWithin)
+            return;
+
+        // Let the surrounding panel scroll without changing the focused selection
+        e.Handled = true;
+        if (VisualTreeHelper.GetParent(this) is UIElement parent)
+        {
+            parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+        }
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -161,8 +177,15 @@ public class FilterableComboBox : ComboBox
 
     private void FilteredComboBox_DropDownOpened(object sender, EventArgs e)
     {
-        if (IsDropDownOpenUC.IsUserChange)
-            ClearFilter();
+        if (!IsDropDownOpenUC.IsUserChange)
+            return;
+
+        ClearFilter();
+        // Jump directly to the selected row before WPF starts keyboard navigation
+        if (SelectedIndex >= 0 && GetTemplateChild("DropDownScroller") is ScrollViewer scroller)
+        {
+            scroller.ScrollToVerticalOffset(SelectedIndex);
+        }
     }
 
     private void FilteredComboBox_UserTextChange(object sender, EventArgs e)
@@ -253,10 +276,7 @@ public class FilterableComboBox : ComboBox
         if (CurrentFilter.Length == 0)
             return true;
 
-        var text = value.ToString();
-        if (text?.StartsWith("GAME_", StringComparison.OrdinalIgnoreCase) == true)
-            text = text[5..];
-
+        var text = value is EGame game ? game.GetVersionLabel() : value.ToString();
         return text?.Contains(CurrentFilter, StringComparison.OrdinalIgnoreCase) == true;
     }
 

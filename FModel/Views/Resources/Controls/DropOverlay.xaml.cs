@@ -44,7 +44,7 @@ public partial class DropOverlay : UserControl
         window.PreviewDragEnter += OnPreviewDragEnter;
         window.PreviewDragOver += OnPreviewDragOver;
         window.PreviewDragLeave += OnPreviewDragLeave;
-        window.Drop += OnDrop;
+        window.PreviewDrop += OnDrop;
     }
 
     private void OnPreviewDragEnter(object sender, DragEventArgs e)
@@ -64,7 +64,12 @@ public partial class DropOverlay : UserControl
                 break;
             case DragStatus.Mapping:
                 TitleText.Text = "Drop mapping to import";
-                DescriptionText.Text = "The mapping will be applied immediately";
+                DescriptionText.Text = sender switch
+                {
+                    GameSelector { ActiveMappingTarget: { } active } => $"The mapping will be applied immediately to {active.GameName}.",
+                    GameSelector => "The mapping will be added to the open profile.",
+                    _ => "The mapping will be applied immediately"
+                };
                 break;
             default:
                 Visibility = Visibility.Collapsed;
@@ -90,20 +95,34 @@ public partial class DropOverlay : UserControl
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
+        GetValidTarget(sender, e);
         Visibility = Visibility.Collapsed;
         e.Handled = true;
+        e.Effects = _dragStatus == DragStatus.None ? DragDropEffects.None : DragDropEffects.Copy;
         switch (_dragStatus)
         {
             case DragStatus.Folder:
             case DragStatus.Package:
                 var path = _path;
-                await Dispatcher.InvokeAsync(() => _applicationView.AddGameDirectory(path));
+                if (sender is GameSelector selector)
+                {
+                    selector.AddManualGame(path);
+                }
+                else
+                {
+                    await Dispatcher.InvokeAsync(() => _applicationView.AddGameDirectory(path));
+                }
+                break;
+            case DragStatus.Mapping when sender is GameSelector { MappingDropTarget: { } profile }:
+                profile.Mapping = _path;
                 break;
             case DragStatus.Mapping:
                 try
                 {
                     _applicationView.CUE4Parse.ApplyMappingFile(_path);
                     _applicationView.RefreshAssetResolution();
+                    if (sender is GameSelector gameSelector)
+                        gameSelector.OnMappingApplied(_path);
                 }
                 catch (Exception ex)
                 {
@@ -120,20 +139,10 @@ public partial class DropOverlay : UserControl
     private void GetValidTarget(object sender, DragEventArgs e)
     {
         ResetState();
-        if (!_applicationView.Status.IsReady || !e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetData(DataFormats.FileDrop) is not string[] files)
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || !CanAcceptDrop(sender))
             return;
 
-        var directorySelectorIsVisible = _applicationView.Status.Kind is EStatusKind.Configuring;
-        if (!directorySelectorIsVisible && (Helper.IsWindowOpen<DictionaryEditor>() || Helper.IsWindowOpen<EndpointEditor>()))
-        {
-            _applicationView.Status.SetStatus(EStatusKind.Configuring);
-            return;
-        }
-
-        var allowMappings = !directorySelectorIsVisible && sender is MainWindow or SettingsView;
-        if (!allowMappings && sender is not DirectorySelector)
-            return;
-
+        var allowMappings = sender is not GameSelector { MappingDropTarget: null, ActiveMappingTarget: null };
         foreach (var path in files)
         {
             var status = GetDragStatus(path, allowMappings);
@@ -145,6 +154,13 @@ public partial class DropOverlay : UserControl
             return;
         }
     }
+
+    private bool CanAcceptDrop(object sender) => sender switch
+    {
+        GameSelector => true,
+        MainWindow or SettingsView => _applicationView.Status is { IsReady: true, Kind: not EStatusKind.Configuring } && !Helper.IsWindowOpen<DictionaryEditor>() && !Helper.IsWindowOpen<EndpointEditor>(),
+        _ => false
+    };
 
     private static DragStatus GetDragStatus(string path, bool allowMappings)
     {

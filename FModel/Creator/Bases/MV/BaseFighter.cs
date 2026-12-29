@@ -33,11 +33,11 @@ public class BaseFighter : UCreator
     public BaseFighter(UObject uObject, EIconStyle style) : base(uObject, style)
     {
         Width = 1024;
-        DisplayNamePaint.TextSize = 100;
+        DisplayNamePaint.Font.Size = 100;
         DisplayNamePaint.TextAlign = SKTextAlign.Left;
-        DisplayNamePaint.Typeface = Utils.Typefaces.TandemDisplayName;
-        DescriptionPaint.TextSize = 25;
-        DescriptionPaint.Typeface = Utils.Typefaces.TandemGenDescription;
+        DisplayNamePaint.Font.Typeface = Utils.Typefaces.TandemDisplayName;
+        DescriptionPaint.Font.Size = 25;
+        DescriptionPaint.Font.Typeface = Utils.Typefaces.TandemGenDescription;
         DefaultPreview = Utils.GetBitmap("/Game/Panda_Main/UI/PreMatch/Images/DiamondPortraits/0010_Random.0010_Random");
 
         _pattern = Utils.GetBitmap("/Game/Panda_Main/UI/Assets/UI_Textures/halftone_jagged.halftone_jagged");
@@ -147,34 +147,34 @@ public class BaseFighter : UCreator
         c.DrawRect(new SKRect(0, 0, Width, Height),
             new SKPaint
             {
-                IsAntialias = true, FilterQuality = SKFilterQuality.High, Color = Background[0]
+                IsAntialias = true, Color = Background[0]
             });
 
         if (!string.IsNullOrWhiteSpace(DisplayName))
         {
-            c.DrawText(DisplayName, -50, 125, new()
+            using var title = new TextStyle
             {
-                IsAntialias = true, FilterQuality = SKFilterQuality.High,
-                Typeface = Utils.Typefaces.DisplayName, TextSize = 200,
-                TextScaleX = .95f, TextSkewX = -0.25f, Color = SKColors.Black.WithAlpha(25)
-            });
+                Font = { Typeface = Utils.Typefaces.DisplayName, Size = 200, ScaleX = .95f, SkewX = -0.25f },
+                Paint = { Color = SKColors.Black.WithAlpha(25) }
+            };
+            title.DrawText(c, DisplayName, -50, 125);
         }
 
-        c.DrawBitmap(_pattern, new SKRect(0, Height / 2, Width, Height), new SKPaint
+        c.DrawBitmap(_pattern, new SKRect(0, Height / 2, Width, Height), Utils.ImageSampling, new SKPaint
         {
-            IsAntialias = true, FilterQuality = SKFilterQuality.High, BlendMode = SKBlendMode.SoftLight
+            IsAntialias = true, BlendMode = SKBlendMode.SoftLight
         });
 
-        var path = new SKPath { FillType = SKPathFillType.EvenOdd };
-        path.MoveTo(0, Height);
-        path.LineTo(0, Height - 20);
-        path.LineTo(Width, Height - 60);
-        path.LineTo(Width, Height);
-        path.Close();
+        using var pathBuilder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        pathBuilder.MoveTo(0, Height);
+        pathBuilder.LineTo(0, Height - 20);
+        pathBuilder.LineTo(Width, Height - 60);
+        pathBuilder.LineTo(Width, Height);
+        pathBuilder.Close();
+        using var path = pathBuilder.Detach();
         c.DrawPath(path, new SKPaint
         {
             IsAntialias = true,
-            FilterQuality = SKFilterQuality.High,
             Color = SKColor.Parse("#141629")
         });
     }
@@ -184,21 +184,21 @@ public class BaseFighter : UCreator
         var img = (Preview ?? DefaultPreview).ResizeWithRatio(_zoom);
         var x_offset = img.Width * _xOffset;
         var y_offset = img.Height * -_yOffset;
-        c.DrawBitmap(img, new SKRect(Width + x_offset - img.Width, y_offset, Width + x_offset, img.Height + y_offset), ImagePaint);
+        c.DrawBitmap(img, new SKRect(Width + x_offset - img.Width, y_offset, Width + x_offset, img.Height + y_offset), Utils.ImageSampling, ImagePaint);
     }
 
     private new void DrawDisplayName(SKCanvas c)
     {
         if (string.IsNullOrWhiteSpace(DisplayName)) return;
-        c.DrawText(DisplayName.ToUpper(), 50, 100, DisplayNamePaint);
+        DisplayNamePaint.DrawText(c, DisplayName.ToUpper(), 50, 100);
     }
 
     private void DrawFighterInfo(SKCanvas c)
     {
         if (_fighterType.Item1 != null)
-            c.DrawBitmap(_fighterType.Item1, new SKRect(50, 112.5f, 98, 160.5f), ImagePaint);
+            c.DrawBitmap(_fighterType.Item1, new SKRect(50, 112.5f, 98, 160.5f), Utils.ImageSampling, ImagePaint);
 
-        c.DrawText(string.Join(" | ", _fighterType.Item2), 98, 145, DescriptionPaint);
+        DescriptionPaint.DrawText(c, string.Join(" | ", _fighterType.Item2), 98, 145);
     }
 
     private void DrawRecommendedPerks(SKCanvas c)
@@ -209,17 +209,17 @@ public class BaseFighter : UCreator
 
         ImagePaint.ImageFilter = null;
         ImagePaint.BlendMode = SKBlendMode.SoftLight;
-        c.DrawBitmap(_perk, new SKRect(x, y, x + size / 2, y + size / 2), ImagePaint);
+        c.DrawBitmap(_perk, new SKRect(x, y, x + size / 2, y + size / 2), Utils.ImageSampling, ImagePaint);
         if (_recommendedPerks.Count < 1) return;
 
         ImagePaint.BlendMode = SKBlendMode.SrcOver;
         ImagePaint.ImageFilter = SKImageFilter.CreateDropShadow(0, 0, 2.5f, 2.5f, SKColors.Black);
-        c.DrawBitmap(_recommendedPerks[1], new SKRect(161, y, 225, y + size), ImagePaint);
-        c.DrawBitmap(_recommendedPerks[2], new SKRect(193, y + size / 2, 257, y + size * 1.5f), ImagePaint);
-        c.DrawBitmap(_recommendedPerks[3], new SKRect(161, y + size, 225, y + size * 2), ImagePaint);
+        c.DrawBitmap(_recommendedPerks[1], new SKRect(161, y, 225, y + size), Utils.ImageSampling, ImagePaint);
+        c.DrawBitmap(_recommendedPerks[2], new SKRect(193, y + size / 2, 257, y + size * 1.5f), Utils.ImageSampling, ImagePaint);
+        c.DrawBitmap(_recommendedPerks[3], new SKRect(161, y + size, 225, y + size * 2), Utils.ImageSampling, ImagePaint);
 
         ImagePaint.ImageFilter = SKImageFilter.CreateDropShadow(0, 0, 5, 5, SKColors.Black.WithAlpha(150));
-        c.DrawBitmap(_recommendedPerks[0], new SKRect(x, y, x + size * 2, y + size * 2), ImagePaint);
+        c.DrawBitmap(_recommendedPerks[0], new SKRect(x, y, x + size * 2, y + size * 2), Utils.ImageSampling, ImagePaint);
     }
 
     private void DrawAvailableTaunts(SKCanvas c)
@@ -230,7 +230,7 @@ public class BaseFighter : UCreator
 
         ImagePaint.ImageFilter = null;
         ImagePaint.BlendMode = SKBlendMode.SoftLight;
-        c.DrawBitmap(_emote, new SKRect(x, y - size / 2, x + size / 2, y), ImagePaint);
+        c.DrawBitmap(_emote, new SKRect(x, y - size / 2, x + size / 2, y), Utils.ImageSampling, ImagePaint);
         if (_availableTaunts.Count < 1) return;
 
         ImagePaint.BlendMode = SKBlendMode.SrcOver;
@@ -238,7 +238,7 @@ public class BaseFighter : UCreator
 
         foreach (var taunt in _availableTaunts)
         {
-            c.DrawBitmap(taunt, new SKRect(x, y, x + size, y + size), ImagePaint);
+            c.DrawBitmap(taunt, new SKRect(x, y, x + size, y + size), Utils.ImageSampling, ImagePaint);
             x += size;
         }
     }
@@ -251,14 +251,14 @@ public class BaseFighter : UCreator
 
         ImagePaint.ImageFilter = null;
         ImagePaint.BlendMode = SKBlendMode.SoftLight;
-        c.DrawBitmap(_skin, new SKRect(x, y, x + size / 4, y + size / 4), ImagePaint);
+        c.DrawBitmap(_skin, new SKRect(x, y, x + size / 4, y + size / 4), Utils.ImageSampling, ImagePaint);
         if (_skins.Count < 1) return;
 
         ImagePaint.BlendMode = SKBlendMode.SrcOver;
         ImagePaint.ImageFilter = SKImageFilter.CreateDropShadow(0, 0, 1.5f, 1.5f, SKColors.Black);
         foreach (var skin in _skins)
         {
-            c.DrawBitmap(skin, new SKRect(x, y, x + size, y + size), ImagePaint);
+            c.DrawBitmap(skin, new SKRect(x, y, x + size, y + size), Utils.ImageSampling, ImagePaint);
             x += size;
         }
     }

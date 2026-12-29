@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using CUE4Parse_Conversion;
-using CUE4Parse_Conversion.Options;
 using CUE4Parse.Utils;
 using Editor;
 using FModel.Extensions;
@@ -193,18 +192,8 @@ public class ExportSessionViewModel : ViewModel
         _cts = new CancellationTokenSource();
         StartUiTimer();
 
-        string exportDirectory;
-        ExportOptions exportOptions;
-        if (Options.OverrideOptions)
-        {
-            exportDirectory = Options.OutputDirectory;
-            exportOptions = Options.BuildOptions();
-        }
-        else
-        {
-            exportDirectory = UserSettings.Default.ModelDirectory;
-            exportOptions = UserSettings.GetExportOptions();
-        }
+        var exportDirectory = Options.Directories.ExportsDirectory;
+        var exportOptions = Options.OverrideOptions ? Options.BuildOptions() : UserSettings.GetExportOptions();
 
         var progress = new Progress<ExportProgress>(p =>
         {

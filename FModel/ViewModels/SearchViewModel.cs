@@ -136,7 +136,12 @@ public class SearchViewModel : ViewModel
             return true;
 
         if (!HasRegexEnabled)
-            return filters.All(x => entry.Path.Contains(x, HasMatchCaseEnabled ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase));
+        {
+            var comparison = HasMatchCaseEnabled ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            return filters.All(x => x.Contains('/')
+                ? entry.Path.Contains(x, comparison)
+                : entry.Name.Contains(x, comparison) || entry.Folder.Contains(x, comparison));
+        }
 
         var o = RegexOptions.None;
         if (!HasMatchCaseEnabled) o |= RegexOptions.IgnoreCase;

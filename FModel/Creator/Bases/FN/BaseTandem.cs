@@ -67,20 +67,21 @@ public class BaseTandem : BaseIcon
         return new[] { ret };
     }
 
-    private readonly SKPaint _panelPaint = new() { IsAntialias = true, FilterQuality = SKFilterQuality.High, Color = SKColor.Parse("#0045C7") };
+    private readonly SKPaint _panelPaint = new() { IsAntialias = true, Color = SKColor.Parse("#0045C7") };
 
     private new void DrawBackground(SKCanvas c)
     {
-        c.DrawBitmap(SKBitmap.Decode(Application.GetResourceStream(new Uri("pack://application:,,,/Resources/npcleftside.png"))?.Stream).Resize(Width, Height), 0, 0, new SKPaint { IsAntialias = false, FilterQuality = SKFilterQuality.None, ImageFilter = SKImageFilter.CreateBlur(0, 25) });
+        c.DrawBitmap(SKBitmap.Decode(Application.GetResourceStream(new Uri("pack://application:,,,/Resources/npcleftside.png"))?.Stream).Resize(Width, Height), 0, 0, SKSamplingOptions.Default, new SKPaint { IsAntialias = false, ImageFilter = SKImageFilter.CreateBlur(0, 25) });
 
-        using var rect1 = new SKPath { FillType = SKPathFillType.EvenOdd };
+        using var rect1Builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
         _panelPaint.Color = SKColor.Parse("#002A8C");
-        rect1.MoveTo(29, 0);
-        rect1.LineTo(62, Height);
-        rect1.LineTo(Width, Height);
-        rect1.LineTo(Width, 0);
-        rect1.LineTo(29, 0);
-        rect1.Close();
+        rect1Builder.MoveTo(29, 0);
+        rect1Builder.LineTo(62, Height);
+        rect1Builder.LineTo(Width, Height);
+        rect1Builder.LineTo(Width, 0);
+        rect1Builder.LineTo(29, 0);
+        rect1Builder.Close();
+        using var rect1 = rect1Builder.Detach();
         c.DrawPath(rect1, _panelPaint);
 
         _panelPaint.Shader = SKShader.CreateLinearGradient(new SKPoint(29, 0), new SKPoint(Width, Height),
@@ -90,14 +91,15 @@ public class BaseTandem : BaseIcon
         _panelPaint.Shader = SKShader.CreateRadialGradient(new SKPoint(348, 196), 300, new[] { SKColor.Parse("#0049CE"), SKColor.Parse("#002A8C") }, SKShaderTileMode.Clamp);
         c.DrawPath(rect1, _panelPaint);
 
-        using var rect2 = new SKPath { FillType = SKPathFillType.EvenOdd };
+        using var rect2Builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
 
-        rect2.MoveTo(10, 0);
-        rect2.LineTo(30, 0);
-        rect2.LineTo(63, Height);
-        rect2.LineTo(56, Height);
-        rect2.LineTo(10, 0);
-        rect2.Close();
+        rect2Builder.MoveTo(10, 0);
+        rect2Builder.LineTo(30, 0);
+        rect2Builder.LineTo(63, Height);
+        rect2Builder.LineTo(56, Height);
+        rect2Builder.LineTo(10, 0);
+        rect2Builder.Close();
+        using var rect2 = rect2Builder.Detach();
         c.DrawPath(rect2, _panelPaint);
 
         _panelPaint.Shader = SKShader.CreateLinearGradient(new SKPoint(10, 0), new SKPoint(62, Height),
@@ -134,18 +136,19 @@ public class BaseTandem : BaseIcon
                 break;
         }
 
-        c.DrawBitmap(previewToUse, x, 30, ImagePaint);
+        c.DrawBitmap(previewToUse, x, 30, Utils.ImageSampling, ImagePaint);
     }
 
     private void DrawHaze(SKCanvas c)
     {
-        using var rect1 = new SKPath { FillType = SKPathFillType.EvenOdd };
-        rect1.MoveTo(29, 0);
-        rect1.LineTo(62, Height);
-        rect1.LineTo(Width, Height);
-        rect1.LineTo(Width, 0);
-        rect1.LineTo(29, 0);
-        rect1.Close();
+        using var rect1Builder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        rect1Builder.MoveTo(29, 0);
+        rect1Builder.LineTo(62, Height);
+        rect1Builder.LineTo(Width, Height);
+        rect1Builder.LineTo(Width, 0);
+        rect1Builder.LineTo(29, 0);
+        rect1Builder.Close();
+        using var rect1 = rect1Builder.Detach();
 
         _panelPaint.Shader = SKShader.CreateLinearGradient(new SKPoint(343, 0), new SKPoint(343, Height),
             new[] { SKColors.Transparent, SKColor.Parse("#001E70FF"), SKColor.Parse("#001E70").WithAlpha(200), SKColor.Parse("#001E70").WithAlpha(245), SKColor.Parse("#001E70") }, new[] { 0, (float) .1, (float) .65, (float) .85, 1 }, SKShaderTileMode.Clamp);
@@ -156,72 +159,72 @@ public class BaseTandem : BaseIcon
     {
         if (string.IsNullOrWhiteSpace(DisplayName)) return;
 
-        DisplayNamePaint.TextSize = UserSettings.Default.AssetLanguage switch
+        DisplayNamePaint.Font.Size = UserSettings.Default.AssetLanguage switch
         {
             ELanguage.Korean => 56,
             _ => 42
         };
 
-        DisplayNamePaint.TextScaleX = (float) 1.1;
-        DisplayNamePaint.Color = SKColors.White;
-        DisplayNamePaint.TextSkewX = (float) -.25;
+        DisplayNamePaint.Font.ScaleX = (float) 1.1;
+        DisplayNamePaint.Paint.Color = SKColors.White;
+        DisplayNamePaint.Font.SkewX = (float) -.25;
         DisplayNamePaint.TextAlign = SKTextAlign.Left;
 
         var typeface = Utils.Typefaces.TandemDisplayName;
         if (typeface == Utils.Typefaces.Default)
         {
-            DisplayNamePaint.TextSize = 30;
+            DisplayNamePaint.Font.Size = 30;
         }
 
-        DisplayNamePaint.Typeface = typeface;
-        var shaper = new CustomSKShaper(DisplayNamePaint.Typeface);
-        c.DrawShapedText(shaper, DisplayName.ToUpper(), 97, 900, DisplayNamePaint);
+        DisplayNamePaint.Font.Typeface = typeface;
+        using var shaper = new CustomSKShaper(DisplayNamePaint.Font.Typeface);
+        DisplayNamePaint.DrawShapedText(c, shaper, DisplayName.ToUpper(), 97, 900);
     }
 
     private void DrawGeneralDescription(SKCanvas c)
     {
         if (string.IsNullOrWhiteSpace(_generalDescription)) return;
 
-        DescriptionPaint.TextSize = UserSettings.Default.AssetLanguage switch
+        DescriptionPaint.Font.Size = UserSettings.Default.AssetLanguage switch
         {
             ELanguage.Korean => 20,
             _ => 17
         };
 
-        DescriptionPaint.Color = SKColor.Parse("#00FFFB");
+        DescriptionPaint.Paint.Color = SKColor.Parse("#00FFFB");
         DescriptionPaint.TextAlign = SKTextAlign.Left;
 
         var typeface = Utils.Typefaces.TandemGenDescription;
         if (typeface == Utils.Typefaces.Default)
         {
-            DescriptionPaint.TextSize = 21;
+            DescriptionPaint.Font.Size = 21;
         }
 
-        DescriptionPaint.Typeface = typeface;
-        var shaper = new CustomSKShaper(DescriptionPaint.Typeface);
-        c.DrawShapedText(shaper, _generalDescription.ToUpper(), 97, 930, DescriptionPaint);
+        DescriptionPaint.Font.Typeface = typeface;
+        using var shaper = new CustomSKShaper(DescriptionPaint.Font.Typeface);
+        DescriptionPaint.DrawShapedText(c, shaper, _generalDescription.ToUpper(), 97, 930);
     }
 
     private void DrawAdditionalDescription(SKCanvas c)
     {
         if (string.IsNullOrWhiteSpace(_additionalDescription)) return;
 
-        DescriptionPaint.TextSize = UserSettings.Default.AssetLanguage switch
+        DescriptionPaint.Font.Size = UserSettings.Default.AssetLanguage switch
         {
             ELanguage.Korean => 22,
             _ => 18
         };
 
-        DescriptionPaint.Color = SKColor.Parse("#89D8FF");
+        DescriptionPaint.Paint.Color = SKColor.Parse("#89D8FF");
         DescriptionPaint.TextAlign = SKTextAlign.Left;
 
         var typeface = Utils.Typefaces.TandemAddDescription;
         if (typeface == Utils.Typefaces.Default)
         {
-            DescriptionPaint.TextSize = 20;
+            DescriptionPaint.Font.Size = 20;
         }
 
-        DescriptionPaint.Typeface = typeface;
+        DescriptionPaint.Font.Typeface = typeface;
         Utils.DrawMultilineText(c, _additionalDescription, Width, 0, SKTextAlign.Left,
             new SKRect(97, 960, Width - 10, Height), DescriptionPaint, out _);
     }

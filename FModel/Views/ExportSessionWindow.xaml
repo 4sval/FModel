@@ -540,9 +540,10 @@
 
                         <Separator Grid.Row="1" Style="{StaticResource CustomSeparator}" Margin="0 5 0 10" />
 
-                        <controls:ExportOptionsControl Grid.Row="2"
-                                                       DataContext="{Binding Options}"
-                                                       IsEnabled="{Binding OverrideOptions}" />
+                        <StackPanel Grid.Row="2" DataContext="{Binding Options}" IsEnabled="{Binding OverrideOptions}">
+                            <controls:OutputDirectoryControl DataContext="{Binding Directories}" />
+                            <controls:ExportOptionsControl />
+                        </StackPanel>
                     </Grid>
                 </ScrollViewer>
             </TabItem>

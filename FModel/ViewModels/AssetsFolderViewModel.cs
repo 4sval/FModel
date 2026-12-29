@@ -93,7 +93,7 @@ public class TreeItem : ViewModel
         }
     }
 
-    public string PathAtThisPoint { get; }
+    public string PathAtThisPoint => Parent == null ? Header : $"{Parent.PathAtThisPoint}/{Header}";
     public AssetsListViewModel AssetsList { get; } = new();
     public RangeObservableCollection<TreeItem> Folders { get; } = [];
 
@@ -122,7 +122,7 @@ public class TreeItem : ViewModel
     public int Depth => Parent?.Depth + 1 ?? 0;
     public Thickness Indent => new(Depth * 16, 0, 0, 0); // For folder tree indentation
 
-    public TreeItem(string header, GameFile entry, string pathHere)
+    public TreeItem(string header, GameFile entry)
     {
         Header = header;
         if (entry is VfsEntry vfsEntry)
@@ -131,7 +131,6 @@ public class TreeItem : ViewModel
             MountPoint = vfsEntry.Vfs.MountPoint;
             Version = vfsEntry.Vfs.Ver;
         }
-        PathAtThisPoint = pathHere;
     }
 
     private bool HasFilter => SelectedCategory != EAssetCategory.All || _searchTerms.Length != 0;
@@ -180,7 +179,7 @@ public class TreeItem : ViewModel
         if (_resolvingCategory || SelectedCategory is EAssetCategory.All)
             return;
 
-        var assets = AssetsList.Assets.Where(file => file.NeedsResolution(EResolveCompute.Category)).ToArray();
+        var assets = AssetsList.AssetsView.SourceCollection.Cast<GameFileViewModel>().Where(file => file.NeedsResolution(EResolveCompute.Category)).ToArray();
         if (assets.Length == 0)
         {
             RefreshFilters();
@@ -220,7 +219,7 @@ public class TreeItem : ViewModel
         });
     }
 
-    public override string ToString() => $"{Header} | {Folders.Count} Folders | {AssetsList.Assets.Count} Files";
+    public override string ToString() => $"{Header} | {Folders.Count} Folders | {AssetsList.Count} Files";
 }
 
 public class AssetsFolderViewModel : ViewModel
@@ -393,9 +392,9 @@ public class AssetsFolderViewModel : ViewModel
         foreach (var folder in folders)
         {
             // Keep the source ordered so filtering does not sort the same assets on every edit
-            if (folder.AssetsList.Assets.Count > 1)
+            if (folder.AssetsList.Count > 1)
             {
-                folder.AssetsList.Assets.ReplaceRange([.. folder.AssetsList.Assets.OrderBy(x => x.Asset.Path, StringComparer.CurrentCulture)]);
+                folder.AssetsList.Sort();
             }
 
             SortEntries(folder.Folders);
@@ -419,10 +418,8 @@ public class AssetsFolderViewModel : ViewModel
                 if (folders.TryGetValue((parent, header), out var folder))
                     return folder;
 
-                var path = parent == null ? header : $"{parent.PathAtThisPoint}/{header}";
-                folder = new TreeItem(header, entry, path) { Parent = parent };
+                folder = new TreeItem(header, entry) { Parent = parent };
                 folder.Folders.SetSuppressionState(true);
-                folder.AssetsList.Assets.SetSuppressionState(true);
 
                 var siblings = parent?.Folders ?? treeItems;
                 siblings.Add(folder);
@@ -430,17 +427,21 @@ public class AssetsFolderViewModel : ViewModel
                 return folder;
             }
 
+            // files are grouped by folder text: the tree is walked once per folder, not once per file
+            var byFolder = new Dictionary<string, TreeItem>(StringComparer.Ordinal);
             foreach (var entry in entries)
             {
-                var parts = entry.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-
-                TreeItem parent = null;
-                for (var i = 0; i < parts.Length - 1; i++)
+                if (!byFolder.TryGetValue(entry.Folder, out var parent))
                 {
-                    parent = GetFolder(parent, parts[i], entry);
+                    foreach (var header in entry.Folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        parent = GetFolder(parent, header, entry);
+                    }
+
+                    parent ??= GetFolder(null, "Content", entry);
+                    byFolder.Add(entry.Folder, parent);
                 }
 
-                parent ??= GetFolder(null, "Content", entry);
                 parent.AssetsList.Add(entry);
             }
 
@@ -463,7 +464,6 @@ public class AssetsFolderViewModel : ViewModel
             static void InvokeOnCollectionChanged(TreeItem item)
             {
                 item.Folders.SetSuppressionState(false);
-                item.AssetsList.Assets.SetSuppressionState(false);
 
                 if (item.Folders.Count != 0)
                 {
@@ -472,9 +472,6 @@ public class AssetsFolderViewModel : ViewModel
                     foreach (var folderItem in item.Folders)
                         InvokeOnCollectionChanged(folderItem);
                 }
-
-                if (item.AssetsList.Assets.Count != 0)
-                    item.AssetsList.Assets.InvokeOnCollectionChanged();
             }
         });
     }

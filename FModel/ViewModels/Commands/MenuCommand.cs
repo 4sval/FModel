@@ -21,7 +21,7 @@ public class MenuCommand : ViewModelCommand<ApplicationViewModel>
     {
         switch (parameter)
         {
-            case "Directory_Selector":
+            case "Game_Selector":
                 contextViewModel.AvoidEmptyGameDirectory(true);
                 break;
             case "Directory_AES":

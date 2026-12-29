@@ -22,13 +22,13 @@ public class BasePandaIcon : UCreator
     {
         Width = 1024;
         Margin = 30;
-        DisplayNamePaint.TextSize = 50;
+        DisplayNamePaint.Font.Size = 50;
         DisplayNamePaint.TextAlign = SKTextAlign.Left;
-        DisplayNamePaint.Color = SKColor.Parse("#191C33");
-        DescriptionPaint.TextSize = 25;
+        DisplayNamePaint.Paint.Color = SKColor.Parse("#191C33");
+        DescriptionPaint.Font.Size = 25;
         DefaultPreview = Utils.GetBitmap("/Game/Panda_Main/UI/PreMatch/Images/DiamondPortraits/0010_Random.0010_Random");
 
-        _y_offset = Height / 2 + DescriptionPaint.TextSize;
+        _y_offset = Height / 2 + DescriptionPaint.Font.Size;
         Pictos = new List<(SKBitmap, string)>();
     }
 
@@ -146,45 +146,42 @@ public class BasePandaIcon : UCreator
         c.DrawRect(new SKRect(0, 0, Width, Height),
             new SKPaint
             {
-                IsAntialias = true, FilterQuality = SKFilterQuality.High, Color = SKColor.Parse("#F3FCF0")
+                IsAntialias = true, Color = SKColor.Parse("#F3FCF0")
             });
 
         var has_tr = _rarity != ERewardRarity.None;
         var tr = Utils.GetLocalizedResource(_rarity);
-        var tr_paint = new SKPaint
+        using var tr_paint = new TextStyle
         {
-            IsAntialias = true,
-            FilterQuality = SKFilterQuality.High,
-            TextAlign = SKTextAlign.Right,
-            TextSize = 35,
-            Color = SKColors.White,
-            Typeface = Utils.Typefaces.DisplayName
+            Font = { Size = 35, Typeface = Utils.Typefaces.DisplayName },
+            Paint = { Color = SKColors.White },
+            TextAlign = SKTextAlign.Right
         };
 
-        var path = new SKPath { FillType = SKPathFillType.EvenOdd };
-        path.MoveTo(0, Height);
-        path.LineTo(14, Height);
-        path.LineTo(20, 20);
+        using var pathBuilder = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
+        pathBuilder.MoveTo(0, Height);
+        pathBuilder.LineTo(14, Height);
+        pathBuilder.LineTo(20, 20);
         if (has_tr)
         {
             const int margin = 15;
             var width = tr_paint.MeasureText(tr);
-            path.LineTo(Width - width - margin * 2, 15);
-            path.LineTo(Width - width - margin * 2.5f, 60);
-            path.LineTo(Width, 55);
+            pathBuilder.LineTo(Width - width - margin * 2, 15);
+            pathBuilder.LineTo(Width - width - margin * 2.5f, 60);
+            pathBuilder.LineTo(Width, 55);
         }
         else
         {
-            path.LineTo(Width, 14);
+            pathBuilder.LineTo(Width, 14);
         }
-        path.LineTo(Width, 0);
-        path.LineTo(0, 0);
-        path.LineTo(0, Height);
-        path.Close();
+        pathBuilder.LineTo(Width, 0);
+        pathBuilder.LineTo(0, 0);
+        pathBuilder.LineTo(0, Height);
+        pathBuilder.Close();
+        using var path = pathBuilder.Detach();
         c.DrawPath(path, new SKPaint
         {
             IsAntialias = true,
-            FilterQuality = SKFilterQuality.High,
             Shader = SKShader.CreateLinearGradient(
                 new SKPoint(Width / 2, Height), new SKPoint(Width, Height / 4), Background, SKShaderTileMode.Clamp)
         });
@@ -194,7 +191,7 @@ public class BasePandaIcon : UCreator
             var x = Width - 20f;
             foreach (var a in tr.Select(character => character.ToString()).Reverse())
             {
-                c.DrawText(a, x, 40, tr_paint);
+                tr_paint.DrawText(c, a, x, 40);
                 x -= tr_paint.MeasureText(a) - 2;
             }
         }
@@ -204,7 +201,7 @@ public class BasePandaIcon : UCreator
     {
         const int size = 384;
         var y = Height - size - Margin * 2;
-        c.DrawBitmap(Preview ?? DefaultPreview, new SKRect(Margin, y, size + Margin, y + size), ImagePaint);
+        c.DrawBitmap(Preview ?? DefaultPreview, new SKRect(Margin, y, size + Margin, y + size), Utils.ImageSampling, ImagePaint);
     }
 
     private new void DrawDisplayName(SKCanvas c)
@@ -215,13 +212,13 @@ public class BasePandaIcon : UCreator
         var x = 450f;
         while (DisplayNamePaint.MeasureText(DisplayName) > Width - x / 1.25)
         {
-            DisplayNamePaint.TextSize -= 1;
+            DisplayNamePaint.Font.Size -= 1;
         }
 
-        var y = Height / 2 - DisplayNamePaint.TextSize / 4;
+        var y = Height / 2 - DisplayNamePaint.Font.Size / 4;
         foreach (var a in DisplayName.Select(character => character.ToString()))
         {
-            c.DrawText(a, x, y, DisplayNamePaint);
+            DisplayNamePaint.DrawText(c, a, x, y);
             x += DisplayNamePaint.MeasureText(a) - 4;
         }
     }
@@ -229,12 +226,12 @@ public class BasePandaIcon : UCreator
     private new void DrawDescription(SKCanvas c)
     {
         const int x = 450;
-        DescriptionPaint.Color = Background[0];
-        c.DrawText(_type.ToUpper(), x, 170, DescriptionPaint);
+        DescriptionPaint.Paint.Color = Background[0];
+        DescriptionPaint.DrawText(c, _type.ToUpper(), x, 170);
 
         if (string.IsNullOrWhiteSpace(Description)) return;
 
-        DescriptionPaint.Color = SKColor.Parse("#191C33");
+        DescriptionPaint.Paint.Color = SKColor.Parse("#191C33");
         Utils.DrawMultilineText(c, Description, Width - x, Margin, SKTextAlign.Left,
             new SKRect(x, _y_offset, Width - Margin, Height - Margin), DescriptionPaint, out _y_offset);
     }
@@ -246,21 +243,18 @@ public class BasePandaIcon : UCreator
         const float x = 450f;
         const int size = 24;
         var color = SKColor.Parse("#495B6E");
-        var paint = new SKPaint
+        using var paint = new TextStyle
         {
-            IsAntialias = true,
-            FilterQuality = SKFilterQuality.High,
-            TextSize = 27,
-            Color = color,
-            Typeface = Utils.Typefaces.Default
+            Font = { Size = 27, Typeface = Utils.Typefaces.Default },
+            Paint = { Color = color }
         };
 
         ImagePaint.ColorFilter = SKColorFilter.CreateBlendMode(color, SKBlendMode.SrcIn);
 
         foreach (var picto in Pictos)
         {
-            c.DrawBitmap(picto.Item1, new SKRect(x, _y_offset + 10, x + size, _y_offset + 10 + size), ImagePaint);
-            c.DrawText(picto.Item2, x + size + 10, _y_offset + size + 6, paint);
+            c.DrawBitmap(picto.Item1, new SKRect(x, _y_offset + 10, x + size, _y_offset + 10 + size), Utils.ImageSampling, ImagePaint);
+            paint.DrawText(c, picto.Item2, x + size + 10, _y_offset + size + 6);
             _y_offset += size + 5;
         }
     }

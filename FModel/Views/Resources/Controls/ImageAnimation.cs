@@ -38,14 +38,14 @@ public static class ImageAnimation
         return source;
     }
 
-    internal static Frame[] CreateFrames(CFlipbook flipbook, int maxSize = 0, CancellationToken cancellationToken = default)
+    internal static Frame[] CreateFrames(CFlipbook flipbook, int maxSize = 0, CancellationToken ct = default)
     {
-        using var animation = flipbook.ToImage(new ExportOptions(), maxSize: maxSize, cancellationToken: cancellationToken);
+        using var animation = flipbook.ToImage(new ExportOptions(), maxSize, ct);
         var frames = new Frame[animation.Frames.Count];
         var minimumDuration = maxSize > 0 ? 1.0 / 15 : 0.001;
         for (var i = 0; i < frames.Length; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            ct.ThrowIfCancellationRequested();
             var frame = animation.Frames[i];
             var pixels = new byte[frame.Width * frame.Height * 4];
             frame.CopyPixelDataTo(pixels);

@@ -30,16 +30,32 @@ public class AesManagerViewModel : ViewModel
         HasChange = false;
     }
 
-    public async Task InitAes()
+    public async Task<bool> InitAes()
     {
-        await _threadWorkerView.Begin(_ =>
+        var keys = UserSettings.Default.CurrentDir.AesKeys ??= new AesResponse();
+        if (AesKeys != null && ReferenceEquals(keys, _keysFromSettings))
+            return true;
+
+        if (AesKeys != null)
         {
-            _keysFromSettings = UserSettings.Default.CurrentDir.AesKeys;
-            _mainKey.Key = Helper.FixKey(_keysFromSettings.MainKey);
-            AesKeys = new FullyObservableCollection<FileItem>(EnumerateAesKeys());
-            AesKeys.ItemPropertyChanged += AesKeysOnItemPropertyChanged;
-            AesKeysView = new ListCollectionView(AesKeys) { SortDescriptions = { new SortDescription("Name", ListSortDirection.Ascending) } };
-        });
+            AesKeys.ItemPropertyChanged -= AesKeysOnItemPropertyChanged;
+            AesKeys.Clear();
+            AesKeys = null;
+        }
+
+        _keysFromSettings = keys;
+        _mainKey.Key = Helper.FixKey(keys.MainKey);
+        await _threadWorkerView.Begin(_ => AesKeys = new FullyObservableCollection<FileItem>(EnumerateAesKeys()));
+        if (AesKeys == null)
+            return false;
+
+        AesKeys.ItemPropertyChanged += AesKeysOnItemPropertyChanged;
+        AesKeysView = new ListCollectionView(AesKeys)
+        {
+            SortDescriptions = { new SortDescription(nameof(FileItem.Name), ListSortDirection.Ascending) }
+        };
+        RaisePropertyChanged(nameof(AesKeysView));
+        return true;
     }
 
     private void AesKeysOnItemPropertyChanged(object sender, ItemPropertyChangedEventArgs e)
@@ -85,12 +101,6 @@ public class AesManagerViewModel : ViewModel
                 Guid = collection[e.CollectionIndex].Guid.ToString()
             });
         }
-    }
-
-    public void SetAesKeys()
-    {
-        UserSettings.Default.CurrentDir.AesKeys = _keysFromSettings;
-        // Log.Information("{@Json}", UserSettings.Default);
     }
 
     private IEnumerable<FileItem> EnumerateAesKeys()

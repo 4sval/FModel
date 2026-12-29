@@ -104,17 +104,18 @@ public class RightClickMenuCommand : ViewModelCommand<ApplicationViewModel>
                 return;
             }
 
+            var directories = ExportSessionViewModel.Instance.Options.Directories;
             var (dirType, filetype) = bulktype switch
             {
-                EBulkType.Raw => (UserSettings.Default.RawDataDirectory, "files"),
-                EBulkType.EmbeddedFiles => (UserSettings.Default.RawDataDirectory, "embedded files"),
-                EBulkType.Properties => (UserSettings.Default.PropertiesDirectory, "json files"),
-                EBulkType.Textures => (UserSettings.Default.TextureDirectory, "textures"),
-                EBulkType.Meshes => (UserSettings.Default.ModelDirectory, "models"),
-                EBulkType.Worlds => (UserSettings.Default.ModelDirectory, "worlds"),
-                EBulkType.Animations => (UserSettings.Default.ModelDirectory, "animations"),
-                EBulkType.Audio => (UserSettings.Default.AudioDirectory, "audio files"),
-                EBulkType.Code => (UserSettings.Default.CodeDirectory, "code files"),
+                EBulkType.Raw => (directories.RawDataDirectory, "files"),
+                EBulkType.EmbeddedFiles => (directories.RawDataDirectory, "embedded files"),
+                EBulkType.Properties => (directories.PropertiesDirectory, "json files"),
+                EBulkType.Textures => (directories.TextureDirectory, "textures"),
+                EBulkType.Meshes => (directories.ModelDirectory, "models"),
+                EBulkType.Worlds => (directories.ModelDirectory, "worlds"),
+                EBulkType.Animations => (directories.ModelDirectory, "animations"),
+                EBulkType.Audio => (directories.AudioDirectory, "audio files"),
+                EBulkType.Code => (directories.CodeDirectory, "code files"),
                 _ => (null, null),
             };
 

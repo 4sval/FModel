@@ -81,8 +81,15 @@ public class AudioFile : ViewModel
         set => SetProperty(ref _playbackState, value);
     }
 
-    private int _bytesPerSecond;
-    public int BytesPerSecond
+    private string _sampleRateAndChannels = "-";
+    public string SampleRateAndChannels
+    {
+        get => _sampleRateAndChannels;
+        set => SetProperty(ref _sampleRateAndChannels, value);
+    }
+
+    private string _bytesPerSecond = "0 B";
+    public string BytesPerSecond
     {
         get => _bytesPerSecond;
         set => SetProperty(ref _bytesPerSecond, value);
@@ -98,11 +105,6 @@ public class AudioFile : ViewModel
         FilePath = filePath;
         FileName = filePath.SubstringAfterLast("/");
         Length = data.Length;
-        Duration = TimeSpan.Zero;
-        Position = TimeSpan.Zero;
-        Encoding = AudioEncoding.Unknown;
-        PlaybackState = PlaybackState.Stopped;
-        BytesPerSecond = 0;
         Extension = filePath.SubstringAfterLast(".");
         Data = data;
     }
@@ -113,11 +115,6 @@ public class AudioFile : ViewModel
         FilePath = string.Empty;
         FileName = fileName;
         Length = 0;
-        Duration = TimeSpan.Zero;
-        Position = TimeSpan.Zero;
-        Encoding = AudioEncoding.Unknown;
-        PlaybackState = PlaybackState.Stopped;
-        BytesPerSecond = 0;
         Extension = string.Empty;
         Data = null;
     }
@@ -128,11 +125,6 @@ public class AudioFile : ViewModel
         FilePath = fileInfo.FullName.Replace('\\', '/');
         FileName = fileInfo.Name;
         Length = fileInfo.Length;
-        Duration = TimeSpan.Zero;
-        Position = TimeSpan.Zero;
-        Encoding = AudioEncoding.Unknown;
-        PlaybackState = PlaybackState.Stopped;
-        BytesPerSecond = 0;
         Extension = fileInfo.Extension[1..];
         Data = File.ReadAllBytes(fileInfo.FullName);
     }
@@ -147,28 +139,34 @@ public class AudioFile : ViewModel
         Position = audioFile.Position;
         Encoding = wave.WaveFormat.WaveFormatTag;
         PlaybackState = audioFile.PlaybackState;
-        BytesPerSecond = wave.WaveFormat.BytesPerSecond;
+        BytesPerSecond = wave.WaveFormat.BytesPerSecond.GetReadableSize();
+        var channels = wave.WaveFormat.Channels switch
+        {
+            1 => "Mono",
+            2 => "Stereo",
+            var count => $"{count} channels"
+        };
+        SampleRateAndChannels = $"{wave.WaveFormat.SampleRate / 1000d:0.###} kHz ({channels})";
         Extension = audioFile.Extension;
         Data = audioFile.Data;
     }
 
-    public override string ToString()
-    {
-        return $"{Id} | {FileName} | {Length}";
-    }
+    public override string ToString() => $"{Id} | {FileName} | {Length}";
 }
 
 public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
 {
-    private DiscordService _discordService => DiscordService.Instance;
-    private static IWaveSource _waveSource;
-    private static ISoundOut _soundOut;
-    private Timer _sourceTimer;
+    private const int PlaybackBitsPerSample = 16;
+    private const int OutputLatencyMs = 100;
+    private const int PlaybackUpdateIntervalMs = 10;
+    private const int WavConversionTimeoutMs = 5_000;
+    private const int BankExtractionTimeoutMs = 15_000;
 
-    private TimeSpan _length => _waveSource?.GetLength() ?? TimeSpan.Zero;
-    private TimeSpan _position => _waveSource?.GetPosition() ?? TimeSpan.Zero;
-    private PlaybackState _playbackState => _soundOut?.PlaybackState ?? PlaybackState.Stopped;
-    private bool _hideToggle = false;
+    private static DiscordService _discordService => DiscordService.Instance;
+    private IWaveSource _waveSource;
+    private WasapiOut _soundOut;
+    private Timer _sourceTimer;
+    private readonly Lock _playbackLock = new();
 
     public SpectrumProvider Spectrum { get; private set; }
     public float[] FftData { get; private set; }
@@ -207,8 +205,7 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
 
     public AudioPlayerViewModel()
     {
-        _sourceTimer = new Timer(TimerTick, null, 0, 10);
-        _audioFiles = new ObservableCollection<AudioFile>();
+        _audioFiles = [];
         AudioFilesView = new ListCollectionView(_audioFiles);
 
         var audioDevices = new ObservableCollection<MMDevice>(EnumerateDevices());
@@ -223,16 +220,20 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
             if (!ConvertIfNeeded())
                 return;
 
-            _waveSource = new CustomCodecFactory().GetCodec(SelectedAudioFile.Data, SelectedAudioFile.Extension);
-            if (_waveSource == null)
+            var wave = new CustomCodecFactory().GetCodec(SelectedAudioFile.Data, SelectedAudioFile.Extension);
+            if (wave == null)
                 return;
 
+            ReleasePlayback();
+            _waveSource = wave;
+
             PlayedFile = new AudioFile(SelectedAudioFile, _waveSource);
-            Spectrum = new SpectrumProvider(_waveSource.WaveFormat.Channels, _waveSource.WaveFormat.SampleRate, FftSize.Fft4096);
+            var spectrum = new SpectrumProvider(_waveSource.WaveFormat.Channels, _waveSource.WaveFormat.SampleRate, FftSize.Fft4096);
+            Spectrum = spectrum;
 
             var notificationSource = new SingleBlockNotificationStream(_waveSource.ToSampleSource());
-            notificationSource.SingleBlockRead += (s, a) => Spectrum.Add(a.Left, a.Right);
-            _waveSource = notificationSource.ToWaveSource(16);
+            notificationSource.SingleBlockRead += (s, a) => spectrum.Add(a.Left, a.Right);
+            _waveSource = notificationSource.ToWaveSource(PlaybackBitsPerSample);
 
             RaiseSourceEvent(ESourceEventType.Loading);
             LoadSoundOut();
@@ -243,13 +244,9 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
     {
         Application.Current.Dispatcher.Invoke(() =>
         {
-            _waveSource = null;
-
+            ReleasePlayback();
             PlayedFile = new AudioFile(-1, "No audio file");
-            Spectrum = null;
-
             RaiseSourceEvent(ESourceEventType.Clearing);
-            ClearSoundOut();
         });
     }
 
@@ -470,17 +467,14 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
         _soundOut.Stop();
     }
 
-    public void HideToggle()
-    {
-        if (!IsPlaying) return;
-        _hideToggle = !_hideToggle;
-        RaiseSourcePropertyChangedEvent(ESourceProperty.HideToggle, _hideToggle);
-    }
-
     public void SkipTo(double percentage)
     {
-        if (_soundOut == null || _waveSource == null) return;
-        _waveSource.Position = (long) (_waveSource.Length * percentage);
+        lock (_playbackLock)
+        {
+            if (_soundOut == null || _waveSource is not { } wave) return;
+            wave.Position = (long) (wave.Length * percentage);
+            UpdatePosition(wave);
+        }
     }
 
     public void Volume()
@@ -493,75 +487,113 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
     {
         if (_soundOut == null) return;
 
-        Pause();
+        ClearSoundOut();
         LoadSoundOut();
-        Play();
+        _soundOut.Play();
     }
 
     public void Dispose()
     {
         Application.Current.Dispatcher.Invoke(() =>
         {
-            if (_waveSource != null)
-            {
-                _waveSource.Dispose();
-                _waveSource = null;
-            }
-
-            if (_soundOut != null)
-            {
-                _soundOut.Dispose();
-                _soundOut = null;
-            }
-
-            if (Spectrum != null)
-                Spectrum = null;
-
+            Unload();
+            AudioFilesView.Filter = null;
+            SelectedAudioFile = null;
             foreach (var a in _audioFiles)
             {
                 a.Data = null;
             }
 
             _audioFiles.Clear();
-            PlayedFile = new AudioFile(-1, "No audio file");
         });
+        GC.SuppressFinalize(this);
+    }
+
+    private void UpdatePosition(IWaveSource wave)
+    {
+        var position = wave.GetPosition();
+        if (position == PlayedFile.Position) return;
+
+        PlayedFile.Position = position;
+        RaiseSourcePropertyChangedEvent(ESourceProperty.Position, position);
     }
 
     private void TimerTick(object state)
     {
-        if (_waveSource == null || _soundOut == null) return;
-
-        if (_position != PlayedFile.Position)
+        lock (_playbackLock)
         {
-            PlayedFile.Position = _position;
-            RaiseSourcePropertyChangedEvent(ESourceProperty.Position, PlayedFile.Position);
-        }
+            // Disposing a timer does not cancel callbacks already queued on the thread pool
+            if (state is not WasapiOut output || output != _soundOut || _waveSource is not { } wave)
+                return;
 
-        if (_playbackState != PlayedFile.PlaybackState)
-        {
-            PlayedFile.PlaybackState = _playbackState;
-            RaiseSourcePropertyChangedEvent(ESourceProperty.PlaybackState, PlayedFile.PlaybackState);
-        }
+            UpdatePosition(wave);
+            var playback = output.PlaybackState;
+            if (playback != PlayedFile.PlaybackState)
+            {
+                PlayedFile.PlaybackState = playback;
+                RaiseSourcePropertyChangedEvent(ESourceProperty.PlaybackState, playback);
+                if (playback == PlaybackState.Stopped && PlayedFile.Position == wave.GetLength())
+                {
+                    Application.Current.Dispatcher.InvokeAsync(() =>
+                    {
+                        if (output == _soundOut && IsStopped && UserSettings.Default.AudioPlayerAutoPlayNext)
+                            Next();
+                    });
+                }
+            }
 
-        if (Spectrum != null && PlayedFile.PlaybackState == PlaybackState.Playing)
-        {
-            FftData = new float[4096+4];
-            Spectrum.GetFftData(FftData);
-            RaiseSourcePropertyChangedEvent(ESourceProperty.FftData, FftData);
+            if (playback != PlaybackState.Playing || Spectrum == null)
+                return;
+
+            var data = new float[(int) Spectrum.FftSize];
+            Spectrum.GetFftData(data);
+            FftData = data;
+            RaiseSourcePropertyChangedEvent(ESourceProperty.FftData, data);
         }
     }
 
     private void LoadSoundOut()
     {
-        if (_waveSource == null) return;
-        _soundOut = new WasapiOut(true, AudioClientShareMode.Shared, 100, ThreadPriority.Highest) { Device = SelectedAudioDevice };
-        _soundOut.Initialize(_waveSource.ToSampleSource().ToWaveSource(16));
-        _soundOut.Volume = UserSettings.Default.AudioPlayerVolume / 100;
+        if (_waveSource == null)
+            return;
+
+        _soundOut = new WasapiOut(true, AudioClientShareMode.Shared, OutputLatencyMs, ThreadPriority.Highest) { Device = SelectedAudioDevice };
+
+        try
+        {
+            // Reuse the playback source across device changes
+            // Converter can dispose the shared stream when the previous output is collected
+            _soundOut.Initialize(_waveSource);
+            Volume();
+            _sourceTimer = new Timer(TimerTick, _soundOut, 0, PlaybackUpdateIntervalMs);
+        }
+        catch
+        {
+            ReleasePlayback();
+            throw;
+        }
     }
 
     private void ClearSoundOut()
     {
-        _soundOut = null;
+        WasapiOut output;
+        lock (_playbackLock)
+        {
+            _sourceTimer?.Dispose();
+            _sourceTimer = null;
+            output = _soundOut;
+            _soundOut = null;
+        }
+        output?.Dispose();
+    }
+
+    private void ReleasePlayback()
+    {
+        ClearSoundOut();
+        _waveSource?.Dispose();
+        _waveSource = null;
+        Spectrum = null;
+        FftData = null;
     }
 
     private IEnumerable<MMDevice> EnumerateDevices()
@@ -579,20 +611,7 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
 
     public event EventHandler<SourceEventArgs> SourceEvent;
 
-    public event EventHandler<SourcePropertyChangedEventArgs> SourcePropertyChangedEvent = (sender, args) =>
-    {
-        if (sender is not AudioPlayerViewModel viewModel) return;
-        switch (args.Property)
-        {
-            case ESourceProperty.PlaybackState:
-            {
-                if (viewModel._position == viewModel._length && (PlaybackState) args.Value == PlaybackState.Stopped)
-                    viewModel.Next();
-
-                break;
-            }
-        }
-    };
+    public event EventHandler<SourcePropertyChangedEventArgs> SourcePropertyChangedEvent;
 
     private void RaiseSourceEvent(ESourceEventType e)
     {
@@ -748,7 +767,7 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
             UseShellExecute = false,
             CreateNoWindow = true
         });
-        process?.WaitForExit(5000);
+        process?.WaitForExit(WavConversionTimeoutMs);
 
         File.Delete(tempfile);
 
@@ -822,7 +841,7 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
 
         using (var process = Process.Start(startInfo))
         {
-            process?.WaitForExit(15000);
+            process?.WaitForExit(BankExtractionTimeoutMs);
         }
 
         File.Delete(tempSab);

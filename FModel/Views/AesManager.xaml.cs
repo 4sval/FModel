@@ -23,12 +23,13 @@ public partial class AesManager
     private async void OnRefreshAes(object sender, RoutedEventArgs e)
     {
         await _applicationView.CUE4Parse.RefreshAes();
-        await _applicationView.AesManager.InitAes();
-        _applicationView.AesManager.HasChange = true; // yes even if nothing actually changed
+        if (await _applicationView.AesManager.InitAes())
+            _applicationView.AesManager.HasChange = true;
     }
 
     private async void OnClosing(object sender, CancelEventArgs e)
     {
-        await _applicationView.UpdateProvider(false);
+        if (_applicationView.AesManager.HasChange)
+            await _applicationView.ReloadAes();
     }
 }

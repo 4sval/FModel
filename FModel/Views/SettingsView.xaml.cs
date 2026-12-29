@@ -17,7 +17,6 @@ using FModel.ViewModels;
 using FModel.Views.Resources.Controls;
 using ICSharpCode.AvalonEdit;
 using Microsoft.Win32;
-using Ookii.Dialogs.Wpf;
 using Serilog;
 
 namespace FModel.Views;
@@ -74,7 +73,8 @@ public partial class SettingsView
         _applicationView.CUE4Parse.Provider.Versions.Platform = UserSettings.Default.CurrentDir.TexturePlatform;
 
         UserSettings.Save();
-        ExportSessionViewModel.Instance.Options.ResetToUserDefaults();
+        var options = ExportSessionViewModel.Instance.Options;
+        if (!options.OverrideOptions) options.ResetToUserDefaults();
         _applicationView.RefreshAssetResolution();
     }
 
@@ -84,80 +84,47 @@ public partial class SettingsView
             e.Cancel = true;
     }
 
-    private void OnBrowseOutput(object sender, RoutedEventArgs e)
-    {
-        if (!TryBrowse(out var path)) return;
-        UserSettings.Default.OutputDirectory = path;
-        if (_applicationView.SettingsView.UseCustomOutputFolders) return;
-
-        path = UserSettings.Default.ExportsDirectory;
-        UserSettings.Default.RawDataDirectory = path;
-        UserSettings.Default.PropertiesDirectory = path;
-        UserSettings.Default.TextureDirectory = path;
-        UserSettings.Default.AudioDirectory = path;
-        UserSettings.Default.CodeDirectory = path;
-    }
-
     private void OnBrowseDirectories(object sender, RoutedEventArgs e)
     {
-        if (GamePathDialog.Browse(this) is { } path) UserSettings.Default.GameDirectory = path;
-    }
-
-    private void OnBrowseRawData(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.RawDataDirectory = path;
-    }
-
-    private void OnBrowseProperties(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.PropertiesDirectory = path;
-    }
-
-    private void OnBrowseTexture(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.TextureDirectory = path;
-    }
-
-    private void OnBrowseAudio(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.AudioDirectory = path;
-    }
-
-    private void OnBrowseModels(object sender, RoutedEventArgs e)
-    {
-        if (TryBrowse(out var path)) UserSettings.Default.ModelDirectory = path;
+        if (GamePathDialog.Browse(this, UserSettings.Default.GameDirectory) is { } path) UserSettings.Default.GameDirectory = path;
     }
 
     private void OnBrowseMappings(object sender, RoutedEventArgs e)
     {
-        var mappingsDirectory = UserSettings.Default.MappingsDirectory;
-        var openFileDialog = new OpenFileDialog
-        {
-            Title = "Select a mapping file",
-            InitialDirectory = Directory.Exists(mappingsDirectory) ? mappingsDirectory : CacheService.MappingsDirectory,
-            Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
-        };
-
-        if (!openFileDialog.ShowDialog().GetValueOrDefault())
+        if (BrowseMappingFile(this, _settingsView.MappingEndpoint?.FilePath) is not { } path)
             return;
 
         try
         {
-            _applicationView.CUE4Parse.ApplyMappingFile(openFileDialog.FileName);
+            _applicationView.CUE4Parse.ApplyMappingFile(path);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to load mapping file {Path}", openFileDialog.FileName);
+            Log.Error(ex, "Failed to load mapping file {Path}", path);
             FLogger.Append(ELog.Error, () => FLogger.Text($"Failed to load mapping file: {ex.Message}", Constants.WHITE, true));
         }
     }
 
     private async void OnGenerateMapping(object sender, RoutedEventArgs e)
     {
-        await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, BrowseGameBinary);
+        await _settingsView.GenerateMappingAsync(_applicationView.CUE4Parse, path => BrowseGameBinary(this, path));
     }
 
-    private string BrowseGameBinary(string archiveDirectory)
+    public static string BrowseMappingFile(Window owner, string currentMapping)
+    {
+        var mapping = File.Exists(currentMapping) ? new FileInfo(currentMapping) : null;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select a mapping file",
+            InitialDirectory = mapping?.DirectoryName ?? Directory.CreateDirectory(UserSettings.Default.MappingsDirectory).FullName,
+            FileName = mapping?.Name ?? string.Empty,
+            Filter = "Mapping files (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
+        };
+
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
+    public static string BrowseGameBinary(Window owner, string archiveDirectory)
     {
         var openFileDialog = new OpenFileDialog
         {
@@ -166,20 +133,7 @@ public partial class SettingsView
             Filter = "Unreal Engine binaries (*.exe, *.so)|*.exe;*.so|Windows executables (*.exe)|*.exe|Android libraries (*.so)|*.so"
         };
 
-        return openFileDialog.ShowDialog(this) == true ? openFileDialog.FileName : null;
-    }
-
-    private bool TryBrowse(out string path)
-    {
-        var folderBrowser = new VistaFolderBrowserDialog { ShowNewFolderButton = false };
-        if (folderBrowser.ShowDialog() == true)
-        {
-            path = folderBrowser.SelectedPath;
-            return true;
-        }
-
-        path = string.Empty;
-        return false;
+        return openFileDialog.ShowDialog(owner) == true ? openFileDialog.FileName : null;
     }
 
     private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -252,9 +206,7 @@ public partial class SettingsView
         if (editor.DialogResult == true)
         {
             await _applicationView.CUE4Parse.RefreshAes();
-            await _applicationView.AesManager.InitAes();
-            _applicationView.AesManager.HasChange = true;
-            await _applicationView.UpdateProvider(false);
+            await _applicationView.ReloadAes();
         }
         if (_applicationView.Status.IsReady)
             _applicationView.Status.SetStatus(EStatusKind.Ready);
@@ -270,7 +222,8 @@ public partial class SettingsView
         if (editor.DialogResult == true)
         {
             await _applicationView.CUE4Parse.InitMappings(true);
-            await _applicationView.UpdateProvider(false);
+            if (_applicationView.AesManager.HasChange)
+                await _applicationView.ReloadAes();
         }
         if (_applicationView.Status.IsReady)
             _applicationView.Status.SetStatus(EStatusKind.Ready);

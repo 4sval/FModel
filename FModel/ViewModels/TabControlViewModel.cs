@@ -139,7 +139,7 @@ public class TabImage : ViewModel
         using var opaque = NoAlpha ? _bmp.Copy(SKColorType.Rgb888x) : null;
         using var data = (opaque ?? _bmp).Encode(SKEncodedImageFormat.Png, 100);
         using var stream = new MemoryStream(data.ToArray(), false);
-        Image = CreateImage(stream);
+        Image = stream.ToBitmapImage();
     }
 
     public void Encode(ExportOptions options)
@@ -172,18 +172,6 @@ public class TabImage : ViewModel
         }
 
         ExportName = _name + "." + ext;
-    }
-
-    private static BitmapImage CreateImage(Stream stream)
-    {
-        stream.Position = 0;
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.StreamSource = stream;
-        image.EndInit();
-        image.Freeze();
-        return image;
     }
 
     private SKBitmap _bmp;
@@ -455,7 +443,7 @@ public class TabItem : ViewModel
             return;
 
         image.Encode(UserSettings.GetExportOptions());
-        var path = Path.Combine(UserSettings.Default.TextureDirectory, UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", image.ExportName).Replace('\\', '/');
+        var path = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.TextureDirectory, UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", image.ExportName).Replace('\\', '/');
 
         Directory.CreateDirectory(path.SubstringBeforeLast('/'));
 
@@ -480,7 +468,7 @@ public class TabItem : ViewModel
     public void SaveProperty(bool updateUi)
     {
         var fileName = Path.ChangeExtension(Entry.Name, ".json");
-        var directory = Path.Combine(UserSettings.Default.PropertiesDirectory,
+        var directory = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.PropertiesDirectory,
             UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", fileName).Replace('\\', '/');
 
         Directory.CreateDirectory(directory.SubstringBeforeLast('/'));
@@ -491,7 +479,7 @@ public class TabItem : ViewModel
     public void SaveDecompiled(bool updateUi)
     {
         var fileName = Path.ChangeExtension(Entry.Name, ".cpp");
-        var directory = Path.Combine(UserSettings.Default.PropertiesDirectory,
+        var directory = Path.Combine(ExportSessionViewModel.Instance.Options.Directories.CodeDirectory,
             UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", fileName).Replace('\\', '/');
 
         Directory.CreateDirectory(directory.SubstringBeforeLast('/'));

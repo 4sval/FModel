@@ -44,6 +44,6 @@ public class BaseGameModeInfo : UCreator
     private void DrawIcon(SKCanvas c)
     {
         if (_icon == null) return;
-        c.DrawBitmap(_icon, new SKPoint(5, 5), ImagePaint);
+        c.DrawBitmap(_icon, new SKPoint(5, 5), Utils.ImageSampling, ImagePaint);
     }
 }

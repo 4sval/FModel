@@ -73,6 +73,6 @@ public class BasePlaylist : UCreator
     private void DrawMissionIcon(SKCanvas c)
     {
         if (_missionIcon == null) return;
-        c.DrawBitmap(_missionIcon, new SKPoint(5, 5), ImagePaint);
+        c.DrawBitmap(_missionIcon, new SKPoint(5, 5), Utils.ImageSampling, ImagePaint);
     }
 }

@@ -15,17 +15,17 @@ public class BaseUserControl : UCreator
 {
     private List<Options> _optionValues = new();
 
-    private readonly SKPaint _displayNamePaint = new()
+    private readonly TextStyle _displayNamePaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Typeface = Utils.Typefaces.DisplayName, TextSize = 45,
-        Color = SKColors.White, TextAlign = SKTextAlign.Left
+        Font = { Typeface = Utils.Typefaces.DisplayName, Size = 45 },
+        Paint = { Color = SKColors.White },
+        TextAlign = SKTextAlign.Left
     };
-    private readonly SKPaint _descriptionPaint = new()
+    private readonly TextStyle _descriptionPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Typeface = Utils.Typefaces.DisplayName, TextSize = 25,
-        Color = SKColor.Parse("88DBFF"), TextAlign = SKTextAlign.Left
+        Font = { Typeface = Utils.Typefaces.DisplayName, Size = 25 },
+        Paint = { Color = SKColor.Parse("88DBFF") },
+        TextAlign = SKTextAlign.Left
     };
 
     public BaseUserControl(UObject uObject, EIconStyle style) : base(uObject, style)
@@ -44,8 +44,8 @@ public class BaseUserControl : UCreator
             Description = optionDescription.Text;
 
             if (string.IsNullOrWhiteSpace(Description)) return;
-            Height += (int) _descriptionPaint.TextSize * Utils.SplitLines(Description, _descriptionPaint, Width - Margin).Count;
-            Height += (int) _descriptionPaint.TextSize;
+            Height += (int) _descriptionPaint.Font.Size * Utils.SplitLines(Description, _descriptionPaint, Width - Margin).Count;
+            Height += (int) _descriptionPaint.Font.Size;
         }
 
         if (Object.TryGetValue(out FStructFallback[] optionValues, "OptionValues", "Options"))
@@ -128,7 +128,6 @@ public class BaseUserControl : UCreator
             new SKPaint
             {
                 IsAntialias = true,
-                FilterQuality = SKFilterQuality.High,
                 Shader = SKShader.CreateLinearGradient(
                     new SKPoint(Width / 2, Height),
                     new SKPoint(Width, Height / 4),
@@ -142,19 +141,19 @@ public class BaseUserControl : UCreator
         // display name
         while (_displayNamePaint.MeasureText(DisplayName) > Width - Margin * 2)
         {
-            _displayNamePaint.TextSize -= 2;
+            _displayNamePaint.Font.Size -= 2;
         }
 
-        var shaper = new CustomSKShaper(_displayNamePaint.Typeface);
-        c.DrawShapedText(shaper, DisplayName, Margin, Margin + _displayNamePaint.TextSize, _displayNamePaint);
+        using var shaper = new CustomSKShaper(_displayNamePaint.Font.Typeface);
+        _displayNamePaint.DrawShapedText(c, shaper, DisplayName, Margin, Margin + _displayNamePaint.Font.Size);
 #if DEBUG
-        c.DrawRect(new SKRect(Margin, Margin, Width - Margin, Margin + _displayNamePaint.TextSize), new SKPaint { Color = SKColors.Blue, IsStroke = true });
+        c.DrawRect(new SKRect(Margin, Margin, Width - Margin, Margin + _displayNamePaint.Font.Size), new SKPaint { Color = SKColors.Blue, IsStroke = true });
 #endif
 
         // description
         float y = Margin;
-        if (!string.IsNullOrEmpty(DisplayName)) y += _displayNamePaint.TextSize;
-        if (!string.IsNullOrEmpty(Description)) y += _descriptionPaint.TextSize + Margin / 2F;
+        if (!string.IsNullOrEmpty(DisplayName)) y += _displayNamePaint.Font.Size;
+        if (!string.IsNullOrEmpty(Description)) y += _descriptionPaint.Font.Size + Margin / 2F;
 
         Utils.DrawMultilineText(c, Description, Width, Margin, SKTextAlign.Left,
             new SKRect(Margin, y, Width - Margin, 256), _descriptionPaint, out var top);
@@ -172,11 +171,11 @@ public class Options
     private const int _SPACE = 5;
     private const int _HEIGHT = 30;
 
-    private readonly SKPaint _optionPaint = new()
+    private readonly TextStyle _optionPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Typeface = Utils.Typefaces.DisplayName, TextSize = 20,
-        Color = SKColor.Parse("EEFFFF"), TextAlign = SKTextAlign.Left
+        Font = { Typeface = Utils.Typefaces.DisplayName, Size = 20 },
+        Paint = { Color = SKColor.Parse("EEFFFF") },
+        TextAlign = SKTextAlign.Left
     };
 
     public string Option;
@@ -184,8 +183,8 @@ public class Options
 
     public void Draw(SKCanvas c, int margin, int width, ref float top)
     {
-        c.DrawRect(new SKRect(margin, top, width - margin, top + _HEIGHT), new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High, Color = Color });
-        c.DrawText(Option, margin + _SPACE * 2, top + 20 * 1.1f, _optionPaint);
+        c.DrawRect(new SKRect(margin, top, width - margin, top + _HEIGHT), new SKPaint { IsAntialias = true, Color = Color });
+        _optionPaint.DrawText(c, Option, margin + _SPACE * 2, top + 20 * 1.1f);
         top += _HEIGHT + _SPACE;
     }
 }

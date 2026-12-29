@@ -162,6 +162,10 @@ public partial class App
         Log.Information("{RuntimeVer}", RuntimeInformation.FrameworkDescription);
         Log.Information("Culture {SysLang}", CultureInfo.CurrentCulture);
 
+#if DEBUG
+        GameDiscoveryService.LogMissingPresets();
+#endif
+
         static bool IsConversionLibrary(LogEvent e) =>
             e.Properties.TryGetValue("SourceContext", out var sc) &&
             sc.ToString().Contains("CUE4Parse_Conversion");

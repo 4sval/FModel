@@ -182,17 +182,16 @@ public class BaseQuest : BaseIcon
         return string.Format(Utils.RemoveHtmlTags(s.Replace(upper, upper.ToUpper())), isAll ? string.Empty : completionCount).Replace("  ", " ");
     }
 
-    private readonly SKPaint _informationPaint = new()
+    private readonly TextStyle _informationPaint = new()
     {
-        IsAntialias = true, FilterQuality = SKFilterQuality.High,
-        Color = SKColor.Parse("#183E94"),
+        Paint = { Color = SKColor.Parse("#183E94") }
     };
 
     private void DrawBackground(SKCanvas c, int x, int y)
     {
-        _informationPaint.Shader = SKShader.CreateRadialGradient(new SKPoint(Width * 0.75f, y + Height * 0.5f), Width * 0.75f,
+        _informationPaint.Paint.Shader = SKShader.CreateRadialGradient(new SKPoint(Width * 0.75f, y + Height * 0.5f), Width * 0.75f,
             [SKColor.Parse("#1565D0"), SKColor.Parse("#1B1150")], SKShaderTileMode.Clamp);
-        c.DrawRoundRect(new SKRect(x, y, Width, y + Height), 25, 25, _informationPaint);
+        c.DrawRoundRect(new SKRect(x, y, Width, y + Height), 25, 25, _informationPaint.Paint);
     }
 
     private void DrawPreview(SKCanvas c, int y)
@@ -203,31 +202,32 @@ public class BaseQuest : BaseIcon
         var rect = new SKRect(0, y, Height, y + Height);
 
         c.Save();
-        using (var roundRectPath = new SKPath())
+        using (var roundRectPath = new SKPathBuilder())
         {
             roundRectPath.AddRoundRect(rect, 15, 15);
-            c.ClipPath(roundRectPath, antialias: true);
+            using var clip = roundRectPath.Detach();
+            c.ClipPath(clip, antialias: true);
         }
 
-        _informationPaint.Shader = SKShader.CreateLinearGradient(
+        _informationPaint.Paint.Shader = SKShader.CreateLinearGradient(
             new SKPoint(rect.Left, rect.Bottom),
             new SKPoint(rect.Left, rect.Top),
             [
-                _informationPaint.Color,
-                _informationPaint.Color.WithAlpha(0)
+                _informationPaint.Paint.Color,
+                _informationPaint.Paint.Color.WithAlpha(0)
             ],
             [0, 1],
             SKShaderTileMode.Clamp
         );
-        c.DrawRect(rect, _informationPaint);
-        c.DrawBitmap(Preview, rect, ImagePaint);
+        c.DrawRect(rect, _informationPaint.Paint);
+        c.DrawBitmap(Preview, rect, Utils.ImageSampling, ImagePaint);
         c.Restore();
     }
 
     private void DrawTexts(SKCanvas c, int x, int y, int padding)
     {
-        _informationPaint.Shader = null;
-        _informationPaint.Color = SKColors.White;
+        _informationPaint.Paint.Shader = null;
+        _informationPaint.Paint.Color = SKColors.White;
 
         float maxX = Width - padding;
         float steps = Height * 0.5f;
@@ -240,8 +240,8 @@ public class BaseQuest : BaseIcon
 
         if (!string.IsNullOrWhiteSpace(DisplayName))
         {
-            _informationPaint.TextSize = 25;
-            _informationPaint.Typeface = Utils.Typefaces.Bundle;
+            _informationPaint.Font.Size = 25;
+            _informationPaint.Font.Typeface = Utils.Typefaces.Bundle;
 
             Utils.DrawMultilineText(c, Utils.RemoveHtmlTags(DisplayName).Replace("  ", " "), Width - padding, 0, SKTextAlign.Left,
                 new SKRect(x, y + padding, maxX, Height - padding * 1.5f), _informationPaint, out _);
@@ -251,12 +251,12 @@ public class BaseQuest : BaseIcon
         if (maxX > Width * 0.7f) maxX = Width * 0.7f;
         if (_count > 0)
         {
-            _informationPaint.TextSize = 20;
-            _informationPaint.Typeface = Utils.Typefaces.BundleNumber;
-            c.DrawText($"0/{_count}", new SKPoint(maxX, y + Height - padding), _informationPaint);
+            _informationPaint.Font.Size = 20;
+            _informationPaint.Font.Typeface = Utils.Typefaces.BundleNumber;
+            _informationPaint.DrawText(c, $"0/{_count}", new SKPoint(maxX, y + Height - padding));
         }
 
-        _informationPaint.Color = SKColor.Parse("#121A45").WithAlpha(200);
-        c.DrawRoundRect(new SKRect(x, y + Height - padding - 12.5f, maxX - 12.5f, y + Height - padding), 5, 5, _informationPaint);
+        _informationPaint.Paint.Color = SKColor.Parse("#121A45").WithAlpha(200);
+        c.DrawRoundRect(new SKRect(x, y + Height - padding - 12.5f, maxX - 12.5f, y + Height - padding), 5, 5, _informationPaint.Paint);
     }
 }

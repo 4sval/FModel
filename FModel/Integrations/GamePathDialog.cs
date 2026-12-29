@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using Adonis = AdonisUI.Controls;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Shell;
@@ -18,7 +19,23 @@ public sealed unsafe class GamePathDialog : IFileDialogEvents, IFileDialogContro
     private const uint Cancelled = 0x800704C7;
     private string _folder;
 
-    public static string Browse(Window owner)
+    public static string Browse(Window owner, string configuredPath = null)
+    {
+        var path = Show(owner, configuredPath);
+        if (path == null || GamePath.IsAllowed(path)) return path;
+
+        Adonis.MessageBox.Show(owner, new Adonis.MessageBoxModel
+        {
+            Caption = "Game Selector",
+            Text = GamePath.Warning,
+            Icon = Adonis.MessageBoxImage.Warning,
+            Buttons = [Adonis.MessageBoxButtons.Ok()],
+            IsSoundEnabled = false
+        });
+        return null;
+    }
+
+    private static string Show(Window owner, string configuredPath)
     {
         var dialog = (IFileDialog) new FileOpenDialog();
         var events = new GamePathDialog();
@@ -29,6 +46,7 @@ public sealed unsafe class GamePathDialog : IFileDialogEvents, IFileDialogContro
             dialog.GetOptions(out var options);
             dialog.SetOptions(options | FILEOPENDIALOGOPTIONS.FOS_FORCEFILESYSTEM);
             ((IFileDialogCustomize) dialog).AddPushButton(SelectFolder, "Select folder");
+            SetInitialFolder(dialog, configuredPath);
 
             fixed (char* name = "Android packages (*.apk, *.xapk)", spec = "*.apk;*.xapk")
             {
@@ -51,6 +69,40 @@ public sealed unsafe class GamePathDialog : IFileDialogEvents, IFileDialogContro
         {
             dialog.Unadvise(cookie);
             Marshal.FinalReleaseComObject(dialog);
+        }
+    }
+
+    private static void SetInitialFolder(IFileDialog dialog, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+            return;
+
+        var folder = path;
+        while (!Directory.Exists(folder))
+        {
+            folder = Path.GetDirectoryName(folder);
+            if (string.IsNullOrEmpty(folder))
+                return;
+        }
+
+        var id = typeof(IShellItem).GUID;
+        fixed (char* name = folder)
+        {
+            if (PInvoke.SHCreateItemFromParsingName(name, null, &id, out var item).Failed)
+                return;
+
+            try
+            {
+                dialog.SetFolder((IShellItem) item);
+            }
+            catch (COMException)
+            {
+                // The location may have disappeared while opening the dialog.
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(item);
+            }
         }
     }
 

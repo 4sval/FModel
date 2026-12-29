@@ -71,29 +71,29 @@ public class BaseItemAccessToken : UCreator
 
         while (DisplayNamePaint.MeasureText(DisplayName) > Width - _icon.Margin * 2)
         {
-            DisplayNamePaint.TextSize = size -= 2;
+            DisplayNamePaint.Font.Size = size -= 2;
         }
 
-        var shaper = new CustomSKShaper(DisplayNamePaint.Typeface);
-        var shapedText = shaper.Shape(DisplayName, DisplayNamePaint);
-        c.DrawShapedText(shaper, DisplayName, left - shapedText.Width / 2, _icon.Margin * 8 + size, DisplayNamePaint);
+        using var shaper = new CustomSKShaper(DisplayNamePaint.Font.Typeface);
+        var shapedText = shaper.Shape(DisplayName, DisplayNamePaint.Font);
+        DisplayNamePaint.DrawShapedText(c, shaper, DisplayName, left - shapedText.Width / 2, _icon.Margin * 8 + size);
 
         float topBase = _icon.Margin + size * 2;
         if (!string.IsNullOrEmpty(_unlockedDescription))
         {
-            c.DrawBitmap(_locked, new SKRect(50, topBase, 50 + _locked.Width, topBase + _locked.Height), ImagePaint);
+            c.DrawBitmap(_locked, new SKRect(50, topBase, 50 + _locked.Width, topBase + _locked.Height), Utils.ImageSampling, ImagePaint);
             Utils.DrawMultilineText(c, _unlockedDescription, Width, _icon.Margin, SKTextAlign.Left,
                 new SKRect(70 + _locked.Width, topBase + 10, Width - 50, 256), DescriptionPaint, out topBase);
         }
 
         if (!string.IsNullOrEmpty(Description))
         {
-            c.DrawBitmap(_unlocked, new SKRect(50, topBase, 50 + _unlocked.Width, topBase + _unlocked.Height), ImagePaint);
+            c.DrawBitmap(_unlocked, new SKRect(50, topBase, 50 + _unlocked.Width, topBase + _unlocked.Height), Utils.ImageSampling, ImagePaint);
             Utils.DrawMultilineText(c, Description, Width, _icon.Margin, SKTextAlign.Left,
                 new SKRect(70 + _unlocked.Width, topBase + 10, Width - 50, 256), DescriptionPaint, out topBase);
         }
 
         var h = Width - _icon.Margin - topBase;
-        c.DrawBitmap(_icon.Preview ?? _icon.DefaultPreview, new SKRect(left - h / 2, topBase, left + h / 2, Width - _icon.Margin), ImagePaint);
+        c.DrawBitmap(_icon.Preview ?? _icon.DefaultPreview, new SKRect(left - h / 2, topBase, left + h / 2, Width - _icon.Margin), Utils.ImageSampling, ImagePaint);
     }
 }

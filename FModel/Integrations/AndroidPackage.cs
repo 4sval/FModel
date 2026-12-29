@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -12,6 +13,8 @@ namespace FModel.Integrations;
 
 public static class AndroidPackage
 {
+    private const int MaxResourceSize = 64 * 1024 * 1024;
+    private const int MaxIconSize = 16 * 1024 * 1024;
     public const int MaxManifestSize = 16 * 1024 * 1024;
     public const string AndroidNamespace = "http://schemas.android.com/apk/res/android";
     public const string Manifest = "AndroidManifest.xml";
@@ -26,7 +29,18 @@ public static class AndroidPackage
         "config.arm64_v8a/" + LibraryDirectory
     ];
 
-    public static bool IsPackage(string path) => (Path.GetExtension(path)?.ToLowerInvariant() is ".apk" or ".xapk") && File.Exists(path);
+    public static readonly FrozenSet<string> Containers = new[] { ".apk", ".xapk", ".obb" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsPackage(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension != null && Containers.Contains(extension) && !extension.Equals(".obb", StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+    }
+
+    public static bool IsAndroidFile(FileInfo file) =>
+        Containers.Contains(file.Extension) ||
+        file.Name.Equals(Manifest, StringComparison.OrdinalIgnoreCase) ||
+        LibraryNames.Contains(file.Name, StringComparer.OrdinalIgnoreCase);
 
     public static IEnumerable<string> Enumerate(string path)
     {
@@ -45,13 +59,17 @@ public static class AndroidPackage
         return binary;
     }
 
-    public static XmlNode ReadBinaryApplication(Stream stream)
+    public static XmlNode ReadBinaryApplication(Stream stream) => ReadBinaryApplication(stream, out _);
+
+    public static XmlNode ReadBinaryApplication(Stream stream, out string package)
     {
+        package = null;
         using var manifest = new AxmlFile(new StreamLoader(stream));
         var root = manifest.RootNode;
         if (root.Attributes.ContainsKey("split"))
             return null;
 
+        package = root.Attributes.GetValueOrDefault("package")?.FirstOrDefault();
         return root.ChildNodes.GetValueOrDefault("application")?.FirstOrDefault();
     }
 
@@ -71,7 +89,7 @@ public static class AndroidPackage
                         continue;
 
                     using var stream = manifest.OpenRead();
-                    var label = ReadLabel(stream);
+                    var label = ReadApplicationAttribute(stream, "label");
                     if (label == null)
                         continue;
 
@@ -88,11 +106,11 @@ public static class AndroidPackage
                         continue;
 
                     using var stream = new MemoryStream(ReadBytes(manifest));
-                    var label = ReadLabel(stream);
+                    var label = ReadApplicationAttribute(stream, "label");
                     if (label == null)
                         continue;
 
-                    return ResolveLabel(label, () => apk.GetEntry("resources.arsc") is { } table ? ReadBytes(table) : null);
+                    return ResolveLabel(label, () => ReadResources(apk));
                 }
             }
         }
@@ -104,32 +122,91 @@ public static class AndroidPackage
         return null;
     }
 
-    private static string ReadLabel(Stream stream)
+    private static string ReadApplicationAttribute(Stream stream, string name)
     {
         if (IsBinaryManifest(stream))
-            return ReadBinaryApplication(stream)?.Attributes.GetValueOrDefault("label")?.FirstOrDefault();
+            return ReadBinaryApplication(stream)?.Attributes.GetValueOrDefault(name)?.FirstOrDefault();
 
         var manifest = XElement.Load(stream);
-        return manifest.Attribute("split") == null ? manifest.Element("application")?.Attribute(XName.Get("label", AndroidNamespace))?.Value : null;
+        return manifest.Attribute("split") == null ? manifest.Element("application")?.Attribute(XName.Get(name, AndroidNamespace))?.Value : null;
     }
 
-    private static string ResolveLabel(string label, Func<byte[]> readResources)
+    public static IEnumerable<byte[]> ReadIcons(string path)
     {
-        if (string.IsNullOrWhiteSpace(label))
-            return null;
-        if (!label.StartsWith('@'))
-            return label;
+        foreach (var apk in OpenApks(path))
+        {
+            if (apk.GetEntry("icon.png") is { Length: > 0 and <= MaxIconSize } cover)
+                yield return ReadBytes(cover);
+
+            var references = IconReferences(apk);
+            var icons = from entry in apk.Entries
+                        where IsIconImage(entry)
+                        let rank = IconRank(entry, references)
+                        where rank > 0
+                        orderby rank descending, entry.Length descending
+                        select entry;
+
+            foreach (var icon in icons.Take(6))
+                yield return ReadBytes(icon);
+        }
+    }
+
+    private static bool IsIconImage(ZipArchiveEntry entry) =>
+        entry.Length is > 0 and <= MaxIconSize &&
+        entry.FullName.StartsWith("res/", StringComparison.Ordinal) &&
+        Path.GetExtension(entry.Name).ToLowerInvariant() is ".png" or ".webp" or ".jpg" or ".jpeg";
+
+    private static int IconRank(ZipArchiveEntry entry, HashSet<string> references)
+    {
+        var name = Path.GetFileNameWithoutExtension(entry.Name);
+        if (references.Contains(entry.FullName) || references.Contains(name)) return 3;
+        return name.ToLowerInvariant() switch
+        {
+            "ic_launcher" or "app_icon" or "appicon" or "icon" or "launcher" or "ic_launcher_round" => 2,
+            "ic_launcher_foreground" or "launcher_foreground" => 1,
+            _ => 0
+        };
+    }
+
+    private static HashSet<string> IconReferences(ZipArchive apk)
+    {
+        if (apk.GetEntry(Manifest) is not { Length: > 0 and <= MaxManifestSize } manifest)
+            return [];
+
+        try
+        {
+            using var stream = new MemoryStream(ReadBytes(manifest));
+            var icon = ReadApplicationAttribute(stream, "icon");
+            if (string.IsNullOrEmpty(icon))
+                return [];
+            if (icon.Contains('/'))
+                return new(StringComparer.OrdinalIgnoreCase) { Path.GetFileNameWithoutExtension(icon) };
+
+            return ResolveResources(icon, () => ReadResources(apk)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Could not resolve Android icon resources");
+            return [];
+        }
+    }
+
+    private static byte[] ReadResources(ZipArchive apk) => apk.GetEntry("resources.arsc") is { Length: > 0 and <= MaxResourceSize } table ? ReadBytes(table) : null;
+
+    private static string ResolveLabel(string label, Func<byte[]> readResources) => ResolveResources(label, readResources).FirstOrDefault();
+
+    private static IEnumerable<string> ResolveResources(string value, Func<byte[]> readResources)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return [];
+        if (!value.StartsWith('@'))
+            return [value];
 
         // Compiled resource references are formatted as @7F120046
-        if (!int.TryParse(label.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id))
-            return null;
+        if (!int.TryParse(value.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id) || readResources() is not { } bytes || !new ArscFile(bytes).ResourceMap.TryGetValue(id, out var rows))
+            return [];
 
-        var bytes = readResources();
-        if (bytes == null)
-            return null;
-
-        var table = new ArscFile(bytes);
-        return table.ResourceMap.TryGetValue(id, out var values) ? values.Select(row => row.Value).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) : null;
+        return rows.Select(row => row.Value).Where(text => !string.IsNullOrWhiteSpace(text));
     }
 
     public static IEnumerable<byte[]> ReadManifests(string path)

@@ -15,7 +15,6 @@ public class BaseSpellIcon : BaseIcon
 
     private readonly SKPaint _overlayPaint = new()
     {
-        FilterQuality = SKFilterQuality.High,
         IsAntialias = true,
         Color = SKColors.Transparent.WithAlpha(75)
     };
@@ -65,16 +64,15 @@ public class BaseSpellIcon : BaseIcon
     private void DrawBackgrounds(SKCanvas c)
     {
         if (SeriesBackground != null)
-            c.DrawBitmap(SeriesBackground, new SKRect(0, 0, Width, Height), ImagePaint);
+            c.DrawBitmap(SeriesBackground, new SKRect(0, 0, Width, Height), Utils.ImageSampling, ImagePaint);
         if (_seriesBackground2 != null)
-            c.DrawBitmap(_seriesBackground2, new SKRect(0, 0, Width, Height), _overlayPaint);
+            c.DrawBitmap(_seriesBackground2, new SKRect(0, 0, Width, Height), Utils.ImageSampling, _overlayPaint);
 
         var x = Margin * (int) 2.5;
         const int radi = 15;
         c.DrawCircle(x + radi, x + radi, radi, new SKPaint
         {
             IsAntialias = true,
-            FilterQuality = SKFilterQuality.High,
             Shader = SKShader.CreateRadialGradient(
                 new SKPoint(radi, radi), radi * 2 / 5 * 4,
                 Background, SKShaderTileMode.Clamp)

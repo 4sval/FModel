@@ -13,18 +13,18 @@ using CUE4Parse.UE4.Versions;
 using CUE4Parse_Conversion.Textures;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.Utils;
-using FModel.Framework;
 using FModel.Extensions;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels;
 using SkiaSharp;
-using SkiaSharp.HarfBuzz;
 
 namespace FModel.Creator;
 
 public static class Utils
 {
+    public static readonly SKSamplingOptions ImageSampling = new(SKCubicResampler.Mitchell);
+
     private static ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
     private static readonly Regex _htmlRegex = new("<.*?>");
     public static Typefaces Typefaces;
@@ -143,7 +143,7 @@ public static class Utils
     {
         var bmp = new SKBitmap(new SKImageInfo(width, height), SKBitmapAllocFlags.ZeroPixels);
         using var pixmap = bmp.PeekPixels();
-        me.ScalePixels(pixmap, SKFilterQuality.Medium);
+        me.ScalePixels(pixmap, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Nearest));
         return bmp;
     }
 
@@ -168,9 +168,8 @@ public static class Utils
         {
             value = min + ((max - min) / 2);
             using (SKFont ft = new SKFont(typeface, value))
-            using (SKPaint paint = new SKPaint(ft))
             {
-                if (paint.MeasureText(text) > sectorSize)
+                if (ft.MeasureText(text) > sectorSize)
                 {
                     last = value;
                     max = value;
@@ -197,11 +196,15 @@ public static class Utils
         return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(resource.ToLower());
     }
 
-    public static string GetFullPath(string partialPath)
+    public static string GetFullPath(string partialPath, string name)
     {
-        var regex = new Regex(partialPath, RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        foreach (var path in _applicationView.CUE4Parse.Provider.Files.Keys)
+        var regex = new Regex(partialPath, RegexOptions.IgnoreCase);
+        foreach (var file in _applicationView.CUE4Parse.Provider.Files.Values)
         {
+            if (!file.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var path = file.Path;
             if (regex.IsMatch(path))
             {
                 return path;
@@ -211,9 +214,9 @@ public static class Utils
         return string.Empty;
     }
 
-    public static void DrawCenteredMultilineText(SKCanvas c, string text, int maxCount, int size, int margin, SKTextAlign side, SKRect area, SKPaint paint)
+    public static void DrawCenteredMultilineText(SKCanvas c, string text, int maxCount, int size, int margin, SKTextAlign side, SKRect area, TextStyle paint)
     {
-        var lineHeight = paint.TextSize * 1.2f;
+        var lineHeight = paint.Font.Size * 1.2f;
         var lines = SplitLines(text, paint, area.Width - margin);
 
 #if DEBUG
@@ -225,14 +228,14 @@ public static class Utils
         var height = maxCount * lineHeight;
         var y = area.MidY - height / 2;
 
-        var shaper = new CustomSKShaper(paint.Typeface);
+        using var shaper = new CustomSKShaper(paint.Font.Typeface);
         for (var i = 0; i < maxCount; i++)
         {
             var line = lines[i];
             if (line == null) continue;
 
             var lineText = line.Trim();
-            var shapedText = shaper.Shape(lineText, paint);
+            var shapedText = shaper.Shape(lineText, paint.Font);
 
             y += lineHeight;
             var x = side switch
@@ -243,30 +246,30 @@ public static class Utils
                 _ => throw new NotImplementedException()
             };
 
-            c.DrawShapedText(shaper, lineText, x, y, paint);
+            paint.DrawShapedText(c, shaper, lineText, x, y);
         }
     }
 
-    public static void DrawMultilineText(SKCanvas c, string text, int size, int margin, SKTextAlign side, SKRect area, SKPaint paint, out float yPos)
+    public static void DrawMultilineText(SKCanvas c, string text, int size, int margin, SKTextAlign side, SKRect area, TextStyle paint, out float yPos)
     {
         yPos = area.Top;
-        var lineHeight = paint.TextSize * 1.2f;
+        var lineHeight = paint.Font.Size * 1.2f;
         var lines = SplitLines(text, paint, area.Width);
         if (lines == null) return;
 
         foreach (var line in lines)
         {
-            var fontSize = GetMaxFontSize(area.Width, paint.Typeface, line);
-            if (paint.TextSize > fontSize) // if the text is not fitting in the line decrease the font size (CKJ languages)
+            var fontSize = GetMaxFontSize(area.Width, paint.Font.Typeface, line);
+            if (paint.Font.Size > fontSize) // if the text is not fitting in the line decrease the font size (CKJ languages)
             {
-                paint.TextSize = fontSize;
-                lineHeight = paint.TextSize * 1.2f;
+                paint.Font.Size = fontSize;
+                lineHeight = paint.Font.Size * 1.2f;
             }
 
             if (line == null) continue;
             var lineText = line.Trim();
-            var shaper = new CustomSKShaper(paint.Typeface);
-            var shapedText = shaper.Shape(lineText, paint);
+            using var shaper = new CustomSKShaper(paint.Font.Typeface);
+            var shapedText = shaper.Shape(lineText, paint.Font);
 
             var x = side switch
             {
@@ -276,12 +279,12 @@ public static class Utils
                 _ => throw new NotImplementedException()
             };
 
-            c.DrawShapedText(shaper, lineText, x, yPos, paint);
+            paint.DrawShapedText(c, shaper, lineText, x, yPos);
             yPos += lineHeight;
         }
 
 #if DEBUG
-        c.DrawRect(new SKRect(area.Left, area.Top - paint.TextSize, area.Right, yPos), new SKPaint { Color = SKColors.Red, IsStroke = true });
+        c.DrawRect(new SKRect(area.Left, area.Top - paint.Font.Size, area.Right, yPos), new SKPaint { Color = SKColors.Red, IsStroke = true });
 #endif
     }
 
@@ -360,7 +363,7 @@ public static class Utils
 
     #endregion
 
-    public static List<string> SplitLines(string text, SKPaint paint, float maxWidth)
+    public static List<string> SplitLines(string text, TextStyle paint, float maxWidth)
     {
         if (string.IsNullOrEmpty(text)) return null;
 
