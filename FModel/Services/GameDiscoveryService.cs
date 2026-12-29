@@ -282,8 +282,11 @@ public static partial class GameDiscoveryService
             value = engine?.Attribute(android + "value")?.Value;
         }
 
-        if (AndroidVersion(package) is { } preset)
-            return preset;
+        foreach (var preset in _androidPresets)
+        {
+            if (preset.Packages.Contains(package))
+                return preset.Version;
+        }
 
         return Version.TryParse(value, out var version) ? ToGame(version.Major, version.Minor, path) : null;
     }

@@ -34,7 +34,7 @@ using CUE4Parse.UE4.Assets.Exports.CustomizableObject;
 using CUE4Parse.UE4.Assets.Exports.Engine;
 using CUE4Parse.UE4.Assets.Exports.Engine.Font;
 using CUE4Parse.UE4.Assets.Exports.Flash;
-using CUE4Parse.UE4.Assets.Exports.Fmod;
+using CUE4Parse.UE4.Assets.Exports.FMod;
 using CUE4Parse.UE4.Assets.Exports.FMod;
 using CUE4Parse.UE4.Assets.Exports.Foliage;
 using CUE4Parse.UE4.Assets.Exports.GeometryCollection;
@@ -279,7 +279,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
                 or UAkMediaAsset or UWwiseAssetLibrary or UWwiseAssetLibraryGroup or UExternalSource or UExternalSourceBank => EAssetFamily.Wwise,
 
             UFMODEvent or UFMODBank or UFMODBankLookup or UFMODBus
-                or UFMODSnapshot or UFMODSnapshotReverb or UFMODVCA => EAssetFamily.FMod,
+                or UFMODSnapshot or UFMODSnapshotReverb or UFMODVCA or UFMODPort => EAssetFamily.FMod,
 
             UHoudiniAsset or UHoudiniStaticMesh => EAssetFamily.Houdini,
 
@@ -338,13 +338,13 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             UPhysicsAsset => (EAssetCategory.PhysicsAsset, EBulkType.None),
             UObjectRedirector => (EAssetCategory.ObjectRedirector, EBulkType.None),
 
+            UFMODBankLookup or USoundAtomConfig or UFMODSnapshotReverb or UFMODBus
+                or UFMODVCA or UFMODPort or UFMODSnapshot or UAtomDspBusSetting => (EAssetCategory.Data, EBulkType.None),
+
             USoundAtomCue or UAtomSoundCue or UAkAudioEvent or USoundCue or UFMODEvent
                 or UAkAssetData or UAkAssetPlatformData => (EAssetCategory.AudioEvent, EBulkType.Audio),
 
             UFileManaMovie => (EAssetCategory.Video, EBulkType.None),
-
-            UFMODBankLookup or USoundAtomConfig or UFMODSnapshotReverb or UFMODBus or UFMODSnapshot
-                or UFMODVCA or UAtomDspBusSetting => (EAssetCategory.Data, EBulkType.None),
 
             USQEXSEADSoundAttenuation => (EAssetCategory.Audio, EBulkType.None),
 

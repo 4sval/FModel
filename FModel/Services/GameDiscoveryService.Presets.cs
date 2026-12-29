@@ -1,6 +1,9 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using CUE4Parse.UE4.Versions;
+using Serilog;
 using static CUE4Parse.UE4.Versions.EGame;
 
 namespace FModel.Services;
@@ -23,43 +26,81 @@ public static partial class GameDiscoveryService
             if (!project.Name.Equals(preset.Project, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var root = cooked ? project.Parent : project;
-            if (preset.Executable == null || root != null && File.Exists(Path.Combine(root.FullName, "Binaries", "Win64", preset.Executable)))
+            if (preset.Executable == null)
                 return preset.Version;
+
+            var root = cooked ? project.Parent : project;
+            if (root == null)
+                continue;
+
+            var binaries = Path.Combine(root.FullName, "Binaries");
+            if (!Directory.Exists(binaries))
+                continue;
+
+            foreach (var folder in Directory.EnumerateDirectories(binaries, "*", _folderOptions))
+            {
+                if (File.Exists(Path.Combine(folder, preset.Executable)))
+                    return preset.Version;
+            }
         }
 
         return null;
     }
 
-    private static EGame? AndroidVersion(string package) => package switch
-    {
-        "astrum.ent.crystalofatlan" or "com.crystal.usad" => GAME_CrystalOfAtlan,
-        "com.garena.game.df" or "com.proxima.dfm" => GAME_DeltaForceMobile,
-        "com.garena.game.lmjx" or "com.tencent.cosjp" or "com.tencent.cosna" or "com.tencent.cosg" => GAME_Undawn,
-        "com.kakaogames.aaw" => GAME_ArcheAgeWar,
-        "com.kurogame.wutheringwaves.global" => GAME_WutheringWaves,
-        "com.levelinfinite.hotta.gp" => GAME_TowerOfFantasy,
-        "com.miraclegames.farlight84" or "com.farlightgames.farlight84.gray" => GAME_Farlight84,
-        "com.netease.octopath.sea" => GAME_OctopathTravelerCoTC,
-        "com.netmarble.enn" => GAME_NiNoKuniCrossWorlds,
-        "com.netmarble.monster2" => GAME_MongilStarDive,
-        "com.netmarble.raven2" => GAME_Raven2,
-        "com.noctuagames.android.ashechoes" => GAME_AshEchoes,
-        "com.proximabeta.mf.uamo" => GAME_ArenaBreakoutMobile,
-        "com.pubg.newstate" => GAME_PUBGNewState,
-        "com.tencent.ig" => GAME_PUBGMobile,
-        "com.xd.TLglobal" => GAME_TorchlightInfinite,
-        _ => null
-    };
+    private readonly record struct AndroidPreset(EGame Version, params string[] Packages);
+
+    // Drop the APK into https://sisik.eu/apk-tool and copy the "Package name"
+    // For XAPK files, extract the base APK first
+    private static readonly AndroidPreset[] _androidPresets =
+    [
+        new(GAME_ApexLegendsMobile, "com.ea.gp.apexlegendsmobilefps"),
+        new(GAME_ArcheAgeWar, "com.kakaogames.aaw"),
+        new(GAME_ArenaBreakoutMobile, "com.proximabeta.mf.uamo"),
+        new(GAME_AshEchoes, "com.noctuagames.android.ashechoes"),
+        new(GAME_AssaultFireFuture, "com.tencent.tmgp.nz"),
+        new(GAME_ChasingKaleidoRIDER, "com.fizzglee.rider", "com.tencent.rider"),
+        new(GAME_CrystalOfAtlan, "astrum.ent.crystalofatlan", "com.crystal.usad"),
+        new(GAME_DeltaForceMobile, "com.garena.game.df", "com.proxima.dfm"),
+        new(GAME_DreamStar, "com.tencent.letsgo"),
+        new(GAME_Farlight84, "com.miraclegames.farlight84", "com.farlightgames.farlight84.gray"),
+        new(GAME_GameForPeace, "com.tencent.tmgp.pubgmhd"),
+        new(GAME_GangstarMirageCity, "com.levelinfinite.gst"),
+        new(GAME_HonorofKingsWorld, "com.tencent.ngr", "com.levelinfinite.hokworld"),
+        new(GAME_LordOfMysteries, "com.tzyz.gmzz"),
+        new(GAME_MongilStarDive, "com.netmarble.monster2"),
+        new(GAME_MonsterHunterOutlanders, "com.garena.game.mho", "com.tencent.mhadv"),
+        new(GAME_NeedForSpeedMobile, "com.tencent.nfsonline"),
+        new(GAME_NiNoKuniCrossWorlds, "com.netmarble.enn"),
+        new(GAME_OctopathTravelerCoTC, "com.netease.octopath.sea"),
+        new(GAME_OnePieceAmbition, "com.tencent.hhw"),
+        new(GAME_OperationApocalypse, "com.sssgame.ch"),
+        new(GAME_Overhit, "com.nexon.overhit.global"),
+        new(GAME_PUBGMobile, "com.tencent.ig"),
+        new(GAME_PUBGNewState, "com.pubg.newstate"),
+        new(GAME_RacingMaster, "com.netease.dfjsna", "com.netease.dfjssea"),
+        new(GAME_Raven2, "com.netmarble.raven2"),
+        new(GAME_RocoKingdomWorld, "com.tencent.nrc"),
+        new(GAME_SilverPalace, "com.elementagames.silverpalace.google"),
+        new(GAME_SleeplessWilds, "com.zealorygames.sleeplesswilds"),
+        new(GAME_TorchlightInfinite, "com.xd.TLglobal"),
+        new(GAME_TowerOfFantasy, "com.levelinfinite.hotta.gp"),
+        new(GAME_Undawn, "com.garena.game.lmjx", "com.tencent.cosjp", "com.tencent.cosna", "com.tencent.cosg"),
+        new(GAME_ValorantSource, "com.tencent.tmgp.codev"),
+        new(GAME_WutheringWaves, "com.kurogame.wutheringwaves.global"),
+        new(GAME_Zeus, "com.com2us.es.android.google.kr.normal"),
+    ];
 
     private readonly record struct Preset(EGame Version, int? SteamId, string Project = null, string Executable = null);
 
     // Read this before adding:
-    // Add presets alphabetically with the Steam app ID or null for non Steam games
-    // For example, if the path is D:\Games\Borderlands 3\OakGame\Content\Paks, set Project to "OakGame"
-    // If games share that name, include each game's .exe filename from Binaries\Win64
+    //
+    // - Add presets alphabetically with the Steam app ID or null for non Steam games
+    // - For example, if the path is D:\Games\Borderlands 3\OakGame\Content\Paks, set Project to "OakGame"
+    // - If games share a project folder name, use the executable filename to tell them apart
+    //      For "OakGame\Binaries\Win64\Borderlands3.exe", set Executable to "Borderlands3.exe"
     private static readonly Preset[] _presets =
     [
+        new(GAME_2XKO, null, "Lion"),
         new(GAME_3on3FreeStyleRebound, 1292630, "DoubleClutch"),
         new(GAME_Abzu, 384190, "AbzuGame"),
         new(GAME_AceCombat7, 502500, "Ace7Game"),
@@ -84,6 +125,7 @@ public static partial class GameDiscoveryService
         new(GAME_BigRumbleBoxingCreedChampions, 1278170, "RM"),
         new(GAME_BlackMythWukong, 2358720, "b1"),
         new(GAME_BlackStigma, 1277530, "Stigma"),
+        new(GAME_BladeAndSoul, null, "BNSR"),
         new(GAME_BloodBowl3, 1016950, "BB3"),
         new(GAME_BlueProtocol, 2139230),
         new(GAME_Borderlands3, 397540, "OakGame", "Borderlands3.exe"),
@@ -129,6 +171,7 @@ public static partial class GameDiscoveryService
         new(GAME_FragPunk, 2943650),
         new(GAME_FridayThe13th, 438740, "SummerCamp"),
         new(GAME_FunkoFusion, 1843310, "FunkoFusion"),
+        new(GAME_GearsOfWar4, null, "GearGame", "GearGame.exe"),
         new(GAME_GearsofWarEDay, 3010850, "FairlightConcept"),
         new(GAME_GhostsofTabor, 1957780, "GhostsOfTabor"),
         new(GAME_GhostwireTokyo, 1475810, "Snowfall"),
@@ -181,12 +224,14 @@ public static partial class GameDiscoveryService
         new(GAME_OutlastTrials, 1304930, "OPP"),
         new(GAME_Paladins, 444090, "ChaosGame"),
         new(GAME_Palworld, 1623730, "Pal"),
+        new(GAME_Paragon, null, "OrionGame"),
         new(GAME_PaxDei, 1995520, "PaxDei"),
         new(GAME_PhantomBladeZero, 4115450, "ProjectPBZ"),
         new(GAME_PlayerUnknownsBattlegrounds, 578080, "TslGame"),
         new(GAME_PromiseMascotAgency, 2585830, "MM"),
         new(GAME_Psychonauts2, 607080, "Psychonauts2"),
         new(GAME_PUBGBlackBudget, 4077740),
+        new(GAME_PUBGLite, null, "ShadowTrackerExtra", "PUBGLite-Win64-Shipping.exe"),
         new(GAME_Reanimal, 2129530, "Everholm"),
         new(GAME_Rennsport, 2077750, "Rennsport"),
         new(GAME_RocketLeague, 252950, "TAGame"),
@@ -194,6 +239,7 @@ public static partial class GameDiscoveryService
         new(GAME_ScourgeOutbreak, 227560, "ScourgeGame"),
         new(GAME_SeaOfThieves, 1172620, "Athena"),
         new(GAME_SilentHill2Remake, 2124490, "SHProto"),
+        new(GAME_SilverPalace, null, "SilverPalace"),
         new(GAME_Snowbreak, 2668080),
         new(GAME_Solasta2, 2975950, "Brimstone"),
         new(GAME_Spectre, 2641470, "Spectre"),
@@ -212,7 +258,9 @@ public static partial class GameDiscoveryService
         new(GAME_StellarBlade, 3489700, "SB"),
         new(GAME_Stray, 1332010, "Hk_project"),
         new(GAME_Strinova, 1282270, "PM"),
+        new(Game_StyxShardsofDarkness, 355790, "Styx2"),
         new(GAME_Subnautica2, 1962700, "Subnautica2"),
+        new(GAME_SuddenAttack2, null, "SA2Game"),
         new(GAME_SuicideSquad, 315210),
         new(GAME_SYNCED, 1008080, "ArkGame"),
         new(GAME_TamasShadowveil, 4354610),
@@ -245,6 +293,43 @@ public static partial class GameDiscoveryService
         new(GAME_WhatRemainsofEdithFinch, 501300, "FinchGame"),
         new(GAME_WildAssault, 2827230, "IronDesert"),
         new(GAME_Wildgate, 3504780, "Nebula"),
+        new(GAME_WorldofJadeDynasty, null, "ZhuxianClient"),
         new(GAME_WutheringWaves, 3513350),
     ];
+
+#if DEBUG
+    private static readonly EGame[] _ignoredVersions =
+    [
+        GAME_DeadByDaylight_Old, // Old version of GAME_DeadByDaylight
+        GAME_TheFinalsTencent, // Chinese version of GAME_TheFinals
+        GAME_Valorant_PRE_11_2, // Old version of GAME_Valorant
+        GAME_QQ, // Chinese version of GAME_DreamStar
+        GAME_ConanExiles, // Old version of GAME_ConanExilesEnhanced
+
+        // Unknown and need to be checked, but I don't want them logged:
+        GAME_Bringer,
+        GAME_TransformersOnline,
+        GAME_TheMatrixAwakens
+    ];
+
+    public static void LogMissingPresets()
+    {
+        var missing = Enum.GetValues<EGame>()
+            .Except(_ignoredVersions)
+            .Except(_presets.Select(preset => preset.Version))
+            .Except(_androidPresets.Select(preset => preset.Version))
+            .Select(game => game.ToString())
+            .Where(name => !DebugPresetRegex().IsMatch(name))
+            .Order()
+            .ToArray();
+
+        if (missing.Length > 0)
+        {
+            Log.Warning("Missing presets ({Count}): {Presets:l} Follow the instructions in GameDiscoveryService.Presets.cs to add them.", missing.Length, string.Join(", ", missing));
+        }
+    }
+
+    [GeneratedRegex(@"^GAME_(UE\d+_|Placeholder)")]
+    private static partial Regex DebugPresetRegex();
+#endif
 }

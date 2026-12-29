@@ -327,6 +327,8 @@ public partial class GameSelector
     {
         Current?.PropertyChanged -= OnEditChanged;
 
+        Versions.ClearFilter();
+
         _editing = _draft == null ? game : null;
         Editor.DataContext = _draft ?? _editing?.EditCopy();
 
