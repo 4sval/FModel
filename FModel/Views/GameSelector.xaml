@@ -157,6 +157,10 @@
                                                     <ItemsPresenter x:Name="Rows" />
                                                 </StackPanel>
                                                 <ControlTemplate.Triggers>
+                                                    <!-- Keep drag scrolling on game rows when crossing section headers -->
+                                                    <DataTrigger Binding="{Binding IsMouseCaptured, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                        <Setter TargetName="PART_Header" Property="Focusable" Value="False" />
+                                                    </DataTrigger>
                                                     <Trigger SourceName="PART_Header" Property="IsChecked" Value="False">
                                                         <Setter TargetName="Rows" Property="Visibility"
                                                                 Value="Collapsed" />
