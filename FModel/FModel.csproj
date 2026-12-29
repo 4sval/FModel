@@ -14,7 +14,11 @@
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <StartupObject>FModel.App</StartupObject>
+    <StartupObject>FModel.Program</StartupObject>
+    <AssemblyName>CModel</AssemblyName>
+    <RootNamespace>FModel</RootNamespace>
+    <Product>CModel</Product>
+    <Description>CModel, a fork of FModel by Asval and contributors</Description>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">

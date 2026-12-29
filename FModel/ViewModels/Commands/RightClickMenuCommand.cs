@@ -4,6 +4,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.Utils;
 using FModel.Framework;
@@ -34,7 +35,9 @@ public class RightClickMenuCommand : ViewModelCommand<ApplicationViewModel>
         Decompile,
     }
 
-    public override async void Execute(ApplicationViewModel contextViewModel, object parameter)
+    public override async void Execute(ApplicationViewModel contextViewModel, object parameter) => await ExecuteAsync(contextViewModel, parameter);
+
+    public async Task ExecuteAsync(ApplicationViewModel contextViewModel, object parameter)
     {
         if (parameter is not object[] parameters || parameters[0] is not string trigger)
             return;

@@ -23,7 +23,43 @@
                 <ResourceDictionary Source="Views/Resources/Controls/Explorer/Resources.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <Color x:Key="{x:Static adonisUi:Colors.AccentColor}">#206BD4</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.AccentColor}">#D97656</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.AccentHighlightColor}">#E08A6D</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.AccentIntenseHighlightColor}">#E79C83</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.AccentIntenseHighlightBorderColor}">#E79C83</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.AccentInteractionColor}">#C4623F</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.AccentInteractionBorderColor}">#C4623F</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.HyperlinkColor}">#E79C83</Color>
+
+            <Color x:Key="{x:Static adonisUi:Colors.Layer0BackgroundColor}">#2F2B29</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer0BorderColor}">#2F2B29</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer1BackgroundColor}">#453F3C</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer1BorderColor}">#554D49</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer1HighlightColor}">#58504B</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer1HighlightBorderColor}">#827670</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer1IntenseHighlightColor}">#695F5B</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer1IntenseHighlightBorderColor}">#B2A7A2</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer2BackgroundColor}">#393431</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer2BorderColor}">#2C2826</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer2HighlightColor}">#453F3C</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer2HighlightBorderColor}">#665C57</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer2IntenseHighlightColor}">#4D4744</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer2IntenseHighlightBorderColor}">#8C7E78</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer3BackgroundColor}">#2B2726</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer3BorderColor}">#25211F</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer3HighlightColor}">#433D3A</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer3HighlightBorderColor}">#564D48</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer3IntenseHighlightColor}">#504945</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer3IntenseHighlightBorderColor}">#827670</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer4BackgroundColor}">#3A3532</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer4BorderColor}">#4C4541</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer4HighlightColor}">#423B38</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer4HighlightBorderColor}">#605651</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer4IntenseHighlightColor}">#534B47</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.Layer4IntenseHighlightBorderColor}">#857D7A</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.WindowButtonHighlightColor}">#453F3C</Color>
+            <Color x:Key="{x:Static adonisUi:Colors.WindowButtonInteractionColor}">#58504B</Color>
+
             <Color x:Key="{x:Static adonisUi:Colors.AlertColor}">#D49220</Color>
             <Color x:Key="{x:Static adonisUi:Colors.ErrorColor}">#C22B2B</Color>
         </ResourceDictionary>

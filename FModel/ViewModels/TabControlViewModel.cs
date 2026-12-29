@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -319,6 +320,7 @@ public class TabItem : ViewModel
     public string Page => $"{_images.IndexOf(_selectedImage) + 1} / {_images.Count}";
 
     private readonly ObservableCollection<TabImage> _images;
+    public IReadOnlyList<TabImage> Images => _images;
 
     public bool ShouldScroll => !string.IsNullOrEmpty(ScrollTrigger);
 

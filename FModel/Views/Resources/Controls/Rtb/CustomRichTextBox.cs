@@ -7,6 +7,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using FModel.Mcp;
 
 namespace FModel.Views.Resources.Controls;
 
@@ -112,6 +113,7 @@ public class FLogger : ITextFormatter
 
     public static void Text(string message, string color, bool newLine = false)
     {
+        McpLog.Write(message, newLine);
         try
         {
             Logger.Document.ContentEnd.InsertTextInRun(message);
@@ -126,6 +128,7 @@ public class FLogger : ITextFormatter
 
     public static void Link(string message, string url, bool newLine = false)
     {
+        McpLog.Write($"{message} ({url})", newLine);
         try
         {
             new Hyperlink(new Run(message), Logger.Document.ContentEnd)

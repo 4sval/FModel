@@ -2,8 +2,6 @@ name: Bug Report
 description: File a bug report
 title: "Bug Title"
 labels: [bug]
-assignees:
-  - iAmAsval
 body:
   - type: markdown
     attributes:
@@ -11,8 +9,8 @@ body:
         Thanks for taking the time to fill out this bug report! Keep in mind that screenshots and log files help us a lot so don't forget to provide one or both of those (drag and drop files in a text area).
         Your bug report will be closed without explanation if you don't follow the following rules:
         - Bad bug explanation will result in bad support and probably on a negative tone
-        - This template shouldn't be used to ask how to use FModel or a certain feature FModel provides
-        - Bug reports must always use the latest FModel with the latest available version of the game you use
+        - This template shouldn't be used to ask how to use CModel or a certain feature it provides
+        - Bug reports must always use the latest CModel with the latest available version of the game you use
         - If you can't load files, it's probably because of your AES key, no need to file a report
         - We absolutely do not support modding
   - type: input
@@ -26,7 +24,7 @@ body:
     id: error
     attributes:
       label: Error
-      description: Tell us what FModel says about the error, from the console and / or the log file
+      description: Tell us what CModel says about the error, from the console and / or the log file
       placeholder: ex. [ERR] Could not export 'EditorClientAssetRegistry.bin'
       render: shell
     validations:

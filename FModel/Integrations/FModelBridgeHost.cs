@@ -11,7 +11,7 @@ namespace FModel.Integrations;
 
 public sealed class FModelBridgeHost : IBridgeHost
 {
-    public string Name => "FModel";
+    public string Name => "CModel";
     public string ImGuiIniPath => Path.Combine(UserSettings.Default.CacheDirectory, "snooper.ini");
 
     public bool CanBrowseAssets => true;

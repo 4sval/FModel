@@ -36,7 +36,11 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
 
     public LoadCommand(LoadingModesViewModel contextViewModel) : base(contextViewModel) { }
 
-    public override async void Execute(LoadingModesViewModel contextViewModel, object parameter)
+    public override async void Execute(LoadingModesViewModel contextViewModel, object parameter) => await LoadAsync(parameter);
+
+    /// <param name="parameter">selected archives, only used by <see cref="ELoadingMode.Multiple"/></param>
+    /// <param name="backupPath">backup to compare with, the user is asked to pick one when null</param>
+    public async Task LoadAsync(object parameter, string backupPath = null)
     {
         if (_applicationView.CUE4Parse.Provider.Keys.Count == 0 && _applicationView.CUE4Parse.Provider.RequiredKeys.Count > 0)
         {
@@ -88,7 +92,7 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
                 case ELoadingMode.AllButNew:
                 case ELoadingMode.AllButModified:
                 {
-                    FilterNewOrModifiedFilesToDisplay(cancellationToken);
+                    FilterNewOrModifiedFilesToDisplay(cancellationToken, backupPath);
                     break;
                 }
                 case ELoadingMode.AllButPatched:
@@ -163,23 +167,27 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
         _applicationView.CUE4Parse.AssetsFolder.BulkPopulate(entries);
     }
 
-    private void FilterNewOrModifiedFilesToDisplay(CancellationToken cancellationToken)
+    private void FilterNewOrModifiedFilesToDisplay(CancellationToken cancellationToken, string backupPath)
     {
-        var openFileDialog = new OpenFileDialog
+        if (backupPath == null)
         {
-            Title = "Select a backup file older than your current game version",
-            InitialDirectory = UserSettings.Default.BackupsDirectory,
-            Filter = "FBKP Files (*.fbkp)|*.fbkp|All Files (*.*)|*.*",
-            Multiselect = false
-        };
+            var openFileDialog = new OpenFileDialog
+            {
+                Title = "Select a backup file older than your current game version",
+                InitialDirectory = UserSettings.Default.BackupsDirectory,
+                Filter = "FBKP Files (*.fbkp)|*.fbkp|All Files (*.*)|*.*",
+                Multiselect = false
+            };
 
-        if (!openFileDialog.ShowDialog().GetValueOrDefault()) return;
+            if (!openFileDialog.ShowDialog().GetValueOrDefault()) return;
+            backupPath = openFileDialog.FileName;
+        }
 
         FLogger.Append(ELog.Information, () =>
-            FLogger.Text($"Backup file older than current game is '{openFileDialog.FileName.SubstringAfterLast("\\")}'", Constants.WHITE, true));
+            FLogger.Text($"Backup file older than current game is '{Path.GetFileName(backupPath)}'", Constants.WHITE, true));
 
         var mode = UserSettings.Default.LoadingMode;
-        var entries = ParseBackup(openFileDialog.FileName, mode, cancellationToken);
+        var entries = ParseBackup(backupPath, mode, cancellationToken);
 
         _applicationView.Status.UpdateStatusLabel($"{entries.Count:### ### ###} Packages");
         _applicationView.CUE4Parse.AssetsFolder.BulkPopulate(entries);

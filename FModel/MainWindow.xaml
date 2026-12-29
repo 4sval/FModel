@@ -179,6 +179,7 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="Settings" Command="{Binding MenuCommand}" CommandParameter="Settings" />
+                <MenuItem Header="Claude" Command="{Binding MenuCommand}" CommandParameter="Claude" ToolTip="Connect Claude to CModel (MCP)" />
                 <MenuItem Header="Help" >
                     <MenuItem Header="Donate" Command="{Binding MenuCommand}" CommandParameter="Help_Donate">
                         <MenuItem.Icon>
@@ -216,7 +217,7 @@
                             </Viewbox>
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="About FModel" Command="{Binding MenuCommand}" CommandParameter="Help_About">
+                    <MenuItem Header="About CModel" Command="{Binding MenuCommand}" CommandParameter="Help_About">
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
@@ -322,7 +323,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                    <Image Source="/FModel;component/Resources/label.png"
+                                    <Image Source="/CModel;component/Resources/label.png"
                                            Width="16" Height="16" HorizontalAlignment="Center" Margin="0 0 3.5 0" />
                                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                         <TextBlock.Text>
@@ -814,7 +815,7 @@
                                 VerticalContentAlignment="Center"
                                 Style="{StaticResource StatusBarButton}"
                                 Background="{DynamicResource {x:Static adonisUi:Brushes.AlertBrush}}"
-                                ToolTip="A new version of FModel is available. Click to view it."
+                                ToolTip="A new version of CModel is available. Click to view it."
                                 Command="{Binding MenuCommand}"
                                 CommandParameter="Help_Releases">
                             <StackPanel Orientation="Horizontal"

@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using FModel.Extensions;
+using FModel.Mcp;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels;
@@ -132,9 +133,21 @@ public partial class MainWindow
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        var newOrUpdated = UserSettings.Default.ShowChangelog;
+        McpTools.IsWindowLoaded = true;
+        try
+        {
+            await InitializeAsync();
+        }
+        finally
+        {
+            McpTools.IsReady = true;
+        }
+    }
+
+    private async Task InitializeAsync()
+    {
 #if !DEBUG
-        UpdateService.CheckForUpdates();
+        _ = UpdateService.CheckForUpdates();
 #endif
 
         switch (UserSettings.Default.AesReload)

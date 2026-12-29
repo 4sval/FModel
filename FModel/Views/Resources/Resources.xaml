@@ -127,7 +127,7 @@
                             <ColumnDefinition Width="75" />
                         </Grid.ColumnDefinitions>
 
-                        <Image x:Name="ListImage" Source="/FModel;component/Resources/archive.png"
+                        <Image x:Name="ListImage" Source="/CModel;component/Resources/archive.png"
                                Width="16" Height="16" HorizontalAlignment="Center" Margin="0 0 4 0"
                                RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock Grid.Column="1" HorizontalAlignment="Left" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -144,14 +144,14 @@
                     </Grid>
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsEnabled}" Value="True">
-                            <Setter TargetName="ListImage" Property="Source" Value="/FModel;component/Resources/archive_enabled.png" />
+                            <Setter TargetName="ListImage" Property="Source" Value="/CModel;component/Resources/archive_enabled.png" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-                            <Setter TargetName="ListImage" Property="Source" Value="/FModel;component/Resources/archive_disabled.png" />
+                            <Setter TargetName="ListImage" Property="Source" Value="/CModel;component/Resources/archive_disabled.png" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsLooseFilesContainer}" Value="True">
                             <Setter TargetName="LengthText" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="ListImage" Property="Source" Value="/FModel;component/Resources/asset.png" />
+                            <Setter TargetName="ListImage" Property="Source" Value="/CModel;component/Resources/asset.png" />
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>
@@ -2182,10 +2182,10 @@
     </Style>
 
     <Style TargetType="{x:Type folding:FoldingMargin}">
-        <Setter Property="FoldingMarkerBrush" Value="#262630" />
-        <Setter Property="FoldingMarkerBackgroundBrush" Value="#262630" />
+        <Setter Property="FoldingMarkerBrush" Value="#2B2726" />
+        <Setter Property="FoldingMarkerBackgroundBrush" Value="#2B2726" />
         <Setter Property="SelectedFoldingMarkerBrush" Value="#808080" />
-        <Setter Property="SelectedFoldingMarkerBackgroundBrush" Value="#2A2B34" />
+        <Setter Property="SelectedFoldingMarkerBackgroundBrush" Value="#2F2B29" />
     </Style>
 
     <!-- Just to keep border color during toggle -->

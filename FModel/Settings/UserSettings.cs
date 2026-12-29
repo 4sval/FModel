@@ -23,14 +23,33 @@ public sealed class UserSettings : ViewModel
 #if DEBUG
     public bool SuppressViewerLogs { get; set; }
 
-    public static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FModel", "AppSettings_Debug.json");
+    public static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CModel", "AppSettings_Debug.json");
 #else
-    public static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FModel", "AppSettings.json");
+    public static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CModel", "AppSettings.json");
 #endif
 
     static UserSettings()
     {
         Default = new UserSettings();
+    }
+
+    /// <summary>
+    /// first launch: start from a copy of the user's FModel settings (games, AES keys, folders), FModel's own file is never modified
+    /// </summary>
+    public static void ImportFromFModel()
+    {
+        try
+        {
+            var original = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FModel", Path.GetFileName(FilePath));
+            if (File.Exists(FilePath) || !File.Exists(original)) return;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.Copy(original, FilePath);
+        }
+        catch
+        {
+            // start with default settings instead
+        }
     }
 
     private static bool _bSave = true;

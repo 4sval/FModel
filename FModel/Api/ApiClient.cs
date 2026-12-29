@@ -9,7 +9,7 @@ public sealed class ApiClient
 {
     private readonly RestClient _client = new (new RestClientOptions
     {
-        UserAgent = $"FModel/{Constants.APP_VERSION}",
+        UserAgent = $"CModel/{Constants.APP_VERSION} (fork of FModel)",
         Timeout = TimeSpan.FromSeconds(5)
     }, configureSerialization: s => s.UseSerializer<JsonNetSerializer>());
 

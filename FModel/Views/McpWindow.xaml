@@ -1,0 +1,68 @@
+<adonisControls:AdonisWindow x:Class="FModel.Views.McpWindow"
+                             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                             xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI"
+                             xmlns:adonisControls="clr-namespace:AdonisUI.Controls;assembly=AdonisUI"
+                             WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
+                             IconVisibility="Collapsed" Width="560" SizeToContent="Height">
+    <adonisControls:AdonisWindow.Style>
+        <Style TargetType="adonisControls:AdonisWindow" BasedOn="{StaticResource {x:Type adonisControls:AdonisWindow}}">
+            <Setter Property="Title" Value="Claude (MCP)" />
+        </Style>
+    </adonisControls:AdonisWindow.Style>
+    <StackPanel Margin="20 15">
+        <TextBlock TextWrapping="Wrap"
+                   Text="Claude can use CModel for you: search and open assets, export them, change settings, and use the rest of the interface. Only programs on this computer that have your private key can connect." />
+
+        <Grid Margin="0 15 0 0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <CheckBox x:Name="EnabledCheckBox" Grid.Column="0" VerticalAlignment="Center" Content="Let Claude connect" Click="OnEnabledClick" />
+            <TextBlock Grid.Column="2" Text="Port" VerticalAlignment="Center" Margin="0 0 8 0" />
+            <TextBox x:Name="PortTextBox" Grid.Column="3" MaxLength="5" AutomationProperties.Name="Port" />
+            <Button Grid.Column="4" Content="Apply" Margin="8 0 0 0" Click="OnPortClick" />
+        </Grid>
+        <TextBlock Margin="0 8 0 0" TextWrapping="Wrap" Text="{Binding Status, Mode=OneWay}"
+                   Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+
+        <Separator Margin="0 15" />
+
+        <TextBlock Text="Claude Code" FontWeight="SemiBold" />
+        <DockPanel Margin="0 5 0 0">
+            <Button DockPanel.Dock="Right" Content="Copy command" MinWidth="110" VerticalAlignment="Top" Click="OnCopyCommand" />
+            <TextBlock TextWrapping="Wrap" Margin="0 0 15 0" Text="Run this command once in a terminal, then start a new Claude Code session." />
+        </DockPanel>
+
+        <TextBlock Text="Claude desktop app" FontWeight="SemiBold" Margin="0 15 0 0" />
+        <DockPanel Margin="0 5 0 0">
+            <Button DockPanel.Dock="Right" Content="Copy config" MinWidth="110" VerticalAlignment="Top" Click="OnCopyConfig" />
+            <TextBlock TextWrapping="Wrap" Margin="0 0 15 0"
+                       Text="In Claude, open Settings, Developer, Edit Config. Add this to claude_desktop_config.json next to your other servers, then restart Claude. It opens CModel by itself when needed." />
+        </DockPanel>
+
+        <DockPanel Margin="0 15 0 0">
+            <Button DockPanel.Dock="Right" Content="New key" MinWidth="110" VerticalAlignment="Top" Click="OnNewToken" />
+            <TextBlock TextWrapping="Wrap" Margin="0 0 15 0"
+                       Text="The copied command contains your private key. If it was shared by mistake, create a new key and copy the command again." />
+        </DockPanel>
+        <TextBlock x:Name="Feedback" Margin="0 8 0 0" Foreground="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
+
+        <Separator Margin="0 7 0 15" />
+
+        <TextBlock Text="Recent activity" FontWeight="SemiBold" />
+        <ListView Margin="0 5 0 0" Height="180" ItemsSource="{Binding Calls}">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Time" Width="80" DisplayMemberBinding="{Binding Time, StringFormat=HH:mm:ss}" />
+                    <GridViewColumn Header="Tool" Width="230" DisplayMemberBinding="{Binding Tool}" />
+                    <GridViewColumn Header="Result" Width="170" DisplayMemberBinding="{Binding Outcome}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </StackPanel>
+</adonisControls:AdonisWindow>

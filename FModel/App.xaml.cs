@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using AdonisUI.Controls;
 using Editor;
 using FModel.Api;
+using FModel.Mcp;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels;
@@ -43,6 +44,7 @@ public partial class App
         AttachConsole(-1);
 #endif
         base.OnStartup(e);
+        UserSettings.ImportFromFModel();
 
         try
         {
@@ -70,7 +72,7 @@ public partial class App
             }
             catch (UnauthorizedAccessException exception)
             {
-                throw new Exception("FModel cannot create the output directory where it is currently located. Please move FModel.exe to a different location.", exception);
+                throw new Exception("CModel cannot create the output directory where it is currently located. Please move CModel.exe to a different location.", exception);
             }
         }
 
@@ -110,7 +112,7 @@ public partial class App
             UserSettings.Default.ModelDirectory = UserSettings.Default.ExportsDirectory;
         }
 
-        Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FModel"));
+        Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CModel"));
         Directory.CreateDirectory(UserSettings.Default.BackupsDirectory);
         if (createMe) Directory.CreateDirectory(UserSettings.Default.ExportsDirectory);
         Directory.CreateDirectory(UserSettings.Default.LogsDirectory);
@@ -118,7 +120,7 @@ public partial class App
         CacheService.EnsureDirectories();
 
 #if DEBUG
-        LogFilePath = Path.Combine(UserSettings.Default.LogsDirectory, $"FModel-Debug-Log-{DateTime.Now:yyyy-MM-dd}.log");
+        LogFilePath = Path.Combine(UserSettings.Default.LogsDirectory, $"CModel-Debug-Log-{DateTime.Now:yyyy-MM-dd}.log");
 
         var viewerContexts = typeof(Snooper.Hosting.Bridge).Assembly.GetTypes()
             .Concat(typeof(EditorWindow).Assembly.GetTypes())
@@ -126,7 +128,7 @@ public partial class App
             .Append("Snooper")
             .ToHashSet(StringComparer.Ordinal);
 #else
-        LogFilePath = Path.Combine(UserSettings.Default.LogsDirectory, $"FModel-Log-{DateTime.Now:yyyy-MM-dd}.log");
+        LogFilePath = Path.Combine(UserSettings.Default.LogsDirectory, $"CModel-Log-{DateTime.Now:yyyy-MM-dd}.log");
 #endif
         const string template1 = "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
         const string template2 = "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] [{ClassName}] {ObjectPath}: {Message:lj}{NewLine}{Exception}";
@@ -165,6 +167,8 @@ public partial class App
         static bool IsConversionLibrary(LogEvent e) =>
             e.Properties.TryGetValue("SourceContext", out var sc) &&
             sc.ToString().Contains("CUE4Parse_Conversion");
+
+        McpServer.Instance.Start();
     }
 
     public void Restart()
@@ -186,6 +190,7 @@ public partial class App
 
     private void AppExit(object sender, ExitEventArgs e)
     {
+        McpServer.Instance.Stop();
         SnooperViewModel.Instance.Dispose();
         Log.Information("––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––");
         Log.CloseAndFlush();

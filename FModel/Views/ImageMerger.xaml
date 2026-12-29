@@ -70,7 +70,7 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" BorderBrush="#525463" BorderThickness="1" Background="#272833">
+            <Border Grid.Row="0" BorderBrush="#5A5350" BorderThickness="1" Background="#2E2927">
                 <Image x:Name="ImagePreview" Width="512" Height="512" >
                     <Image.ContextMenu>
                         <ContextMenu>

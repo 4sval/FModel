@@ -1,13 +1,12 @@
 using System;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using AdonisUI.Controls;
 using AutoUpdaterDotNET;
 using CUE4Parse.Utils;
 using FModel.Api.Models;
-using FModel.Extensions;
 using FModel.Settings;
-using FModel.Views;
-using Newtonsoft.Json;
 using Serilog;
 using MessageBox = AdonisUI.Controls.MessageBox;
 using MessageBoxButton = AdonisUI.Controls.MessageBoxButton;
@@ -16,15 +15,13 @@ using MessageBoxResult = AdonisUI.Controls.MessageBoxResult;
 
 namespace FModel.Services;
 
+/// <summary>
+/// CModel updates come from its own GitHub releases.
+/// FModel's update server is never used because it would replace CModel with an official FModel build.
+/// </summary>
 public static class UpdateService
 {
-    static UpdateService()
-    {
-        AutoUpdater.ParseUpdateInfoEvent += ParseUpdateInfoEvent;
-        AutoUpdater.CheckForUpdateEvent += CheckForUpdateEvent;
-    }
-
-    public static void CheckForUpdates()
+    public static async Task CheckForUpdates()
     {
         if (DateTime.Now < UserSettings.Default.NextUpdateCheck)
         {
@@ -32,68 +29,21 @@ public static class UpdateService
             return;
         }
 
-        AutoUpdater.Start("https://api.fmodel.app/v1/infos/Qa");
-    }
-
-    private static void ParseUpdateInfoEvent(ParseUpdateInfoEventArgs args)
-    {
-        var info = JsonConvert.DeserializeObject<Info>(args.RemoteData);
-        if (info != null)
+        try
         {
-            args.UpdateInfo = new UpdateInfoEventArgs
-            {
-                CurrentVersion = info.Version.SubstringBefore('-'),
-                ChangelogURL = info.ChangelogUrl,
-                DownloadURL = info.DownloadUrl,
-                Mandatory = new CustomMandatory
-                {
-                    CommitHash = info.Version.SubstringAfter('+')
-                }
-            };
-        }
-    }
+            var release = await ApplicationService.Api.GitHubApi.GetReleaseAsync("qa");
+            var latest = release?.Assets?.MaxBy(x => x.CreatedAt);
+            if (latest == null) return;
 
-    private static void CheckForUpdateEvent(UpdateInfoEventArgs args)
-    {
-        if (args is { CurrentVersion: { } })
-        {
             UserSettings.Default.LastUpdateCheck = DateTime.Now;
 
-            var targetHash = ((CustomMandatory) args.Mandatory).CommitHash;
-            ApplicationService.ApplicationView.IsUpdateAvailable = targetHash != Constants.APP_COMMIT_ID;
-            if (targetHash == Constants.APP_COMMIT_ID)
-            {
-                if (UserSettings.Default.ShowChangelog)
-                    ShowChangelog(args);
-
-                return;
-            }
-
-            var currentVersion = new System.Version(args.CurrentVersion);
-            UserSettings.Default.ShowChangelog = currentVersion != args.InstalledVersion;
-
-            const string message = "A new update is available!";
-            Log.Warning("{message} Version {CurrentVersion} ({Hash})", message, currentVersion, targetHash);
-            Helper.OpenWindow<AdonisWindow>(message, () => new UpdateView { Title = message, ResizeMode = ResizeMode.NoResize }.ShowDialog());
+            var hash = latest.Name.SubstringBeforeLast(".zip");
+            ApplicationService.ApplicationView.IsUpdateAvailable = hash != Constants.APP_COMMIT_ID;
         }
-        else
+        catch (Exception e)
         {
-            MessageBox.Show(
-                "There is a problem reaching the update server, please check your internet connection or try again later.",
-                "Update Check Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            Log.Warning(e, "Could not check for updates");
         }
-    }
-
-    private static void ShowChangelog(UpdateInfoEventArgs args)
-    {
-        var content = ApplicationService.Api.FModelApi.GetChangelog(args.ChangelogURL);
-        if (string.IsNullOrEmpty(content)) return;
-
-        var tabs = ApplicationService.ApplicationView.CUE4Parse.TabControl;
-        tabs.AddTab($"Release Notes: {args.CurrentVersion}");
-        tabs.SelectedTab.Highlighter = AvalonExtensions.HighlighterSelector("changelog");
-        tabs.SelectedTab.SetDocumentText(content, false, false);
-        UserSettings.Default.ShowChangelog = false;
     }
 
     public static void Download(GitHubCommit commit)
@@ -103,7 +53,7 @@ public static class UpdateService
             MessageBox.Show(new MessageBoxModel
             {
                 Text = "You are already on the latest version.",
-                Caption = "Update FModel",
+                Caption = "Update CModel",
                 Icon = MessageBoxImage.Information,
                 Buttons = [MessageBoxButtons.Ok()],
                 IsSoundEnabled = false
@@ -114,7 +64,7 @@ public static class UpdateService
         var messageBox = new MessageBoxModel
         {
             Text = $"Are you sure you want to update to version '{commit.ShortSha}'?{(!commit.Asset.IsLatest ? "\nThis is not the latest version." : "")}",
-            Caption = "Update FModel",
+            Caption = "Update CModel",
             Icon = MessageBoxImage.Question,
             Buttons = MessageBoxButtons.YesNo(),
             IsSoundEnabled = false
@@ -132,14 +82,7 @@ public static class UpdateService
         }
         catch (Exception exception)
         {
-            UserSettings.Default.ShowChangelog = false;
             MessageBox.Show(exception.Message, exception.GetType().ToString(), MessageBoxButton.OK, MessageBoxImage.Error);
         }
-    }
-
-    private sealed class CustomMandatory : Mandatory
-    {
-        public string CommitHash { get; set; }
-        public string ShortCommitHash => CommitHash[..7];
     }
 }

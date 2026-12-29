@@ -54,6 +54,9 @@ public class MenuCommand : ViewModelCommand<ApplicationViewModel>
             case "Settings":
                 Helper.OpenWindow<AdonisWindow>("Settings", () => new SettingsView().Show());
                 break;
+            case "Claude":
+                Helper.OpenWindow<AdonisWindow>("Claude (MCP)", () => new McpWindow().Show());
+                break;
             case "Help_About":
                 Helper.OpenWindow<AdonisWindow>("About", () => new About().Show());
                 break;
