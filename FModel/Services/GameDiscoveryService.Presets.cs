@@ -131,6 +131,7 @@ public static partial class GameDiscoveryService
         new(GAME_Borderlands3, 397540, "OakGame", "Borderlands3.exe"),
         new(GAME_Borderlands4, 1285190, "OakGame", "Borderlands4.exe"),
         new(GAME_Brickadia, 2199420, "Brickadia"),
+        new(GAME_Bringer, null, "FY", "FY-Win64-Shipping.exe"),
         new(GAME_CenturyAgeofAshes, 918570, "Century"),
         new(GAME_CinderCity, 4651830, "LLL"),
         new(GAME_CodeVein, 678960, "CodeVein"),
@@ -273,6 +274,7 @@ public static partial class GameDiscoveryService
         new(GAME_TheFinals, 2073850, "Discovery"),
         new(GAME_TheFirstBerserkerKhazan, 2680010, "BBQ"),
         new(GAME_TheFirstDescendant, 2074920, "M1"),
+        new(GAME_TheMatrixAwakens, null, "CitySample", "CitySample.exe"),
         new(GAME_ThePathless, 1492680, "Pathless"),
         new(GAME_TheQuarry, 1577120, "SMG026"),
         new(GAME_TheVanishingofEthanCarter, 400430, "EthanCarter"),
@@ -307,9 +309,7 @@ public static partial class GameDiscoveryService
         GAME_ConanExiles, // Old version of GAME_ConanExilesEnhanced
 
         // Unknown and need to be checked, but I don't want them logged:
-        GAME_Bringer,
-        GAME_TransformersOnline,
-        GAME_TheMatrixAwakens
+        GAME_TransformersOnline
     ];
 
     public static void LogMissingPresets()

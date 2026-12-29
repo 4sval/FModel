@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Xml.Linq;
 using CUE4Parse.UE4.Versions;
 using FModel.Integrations;
@@ -309,25 +310,65 @@ public static partial class GameDiscoveryService
         // yield return GameSettings.Default("VALORANT [LIVE]", Constants._VAL_LIVE_TRIGGER, ue: EGame.GAME_Valorant);
     }
 
-    public static IEnumerable<GameSettings> DiscoverGames()
+    public const int MaxSearchDepth = 6;
+
+    public static IEnumerable<GameSettings> DiscoverGames(string folder = null, int depth = 2, CancellationToken token = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(depth);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(depth, MaxSearchDepth);
+
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var install in LauncherInstalls())
+        var installs = folder == null ? LauncherInstalls() : [new Install(null, folder)];
+        foreach (var install in installs)
         {
+            token.ThrowIfCancellationRequested();
             if (!Directory.Exists(install.Root) || !GamePath.IsAllowed(install.Root))
                 continue;
 
-            foreach (var project in new DirectoryInfo(install.Root).EnumerateDirectories("*", _folderOptions))
+            var root = new DirectoryInfo(install.Root);
+            foreach (var path in FindGameFolders(root, folder == null ? 1 : depth, token))
             {
-                if (project.Name.Equals("Engine", StringComparison.OrdinalIgnoreCase))
+                if (!seen.Add(path) || !GamePath.IsAllowed(path))
                     continue;
 
-                var path = ContentPath(project);
-                if (path == null || !GamePath.IsAllowed(path) || !seen.Add(path))
+                GameSettings game;
+                try
+                {
+                    var name = install.Name ?? GetProjectDirectory(new DirectoryInfo(path)).Name;
+                    game = GameSettings.Default(name, path, ue: DetectEngineVersion(path, install.SteamId));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Log.Warning(ex, "Unable to inspect game at {Path}", path);
                     continue;
+                }
 
-                var version = DetectEngineVersion(path, install.SteamId);
-                yield return GameSettings.Default(install.Name, path, ue: version);
+                yield return game;
+            }
+        }
+    }
+
+    private static IEnumerable<string> FindGameFolders(DirectoryInfo folder, int remaining, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (folder.Name.Equals("Engine", StringComparison.OrdinalIgnoreCase) ||
+            folder.Name.Equals("CrashReportClient", StringComparison.OrdinalIgnoreCase))
+            yield break;
+
+        if (ContentPath(folder) is { } path)
+        {
+            yield return path;
+            yield break;
+        }
+
+        if (remaining == 0)
+            yield break;
+
+        foreach (var child in folder.EnumerateDirectories("*", _folderOptions))
+        {
+            foreach (var game in FindGameFolders(child, remaining - 1, token))
+            {
+                yield return game;
             }
         }
     }

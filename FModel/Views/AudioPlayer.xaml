@@ -14,8 +14,8 @@
     <ui:AdonisWindow.TitleBarContent>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
                     IsHitTestVisible="False" Margin="12 0 0 0">
-            <Path Data="{StaticResource MusicPlaylistIcon}" Fill="{DynamicResource {x:Static adonis:Brushes.ForegroundBrush}}"
-                  Width="18" Height="14" Stretch="Uniform" VerticalAlignment="Center" Margin="0 0 8 0" />
+            <Path Data="{StaticResource AudioPlayerIcon}" Fill="{DynamicResource {x:Static adonis:Brushes.ForegroundBrush}}"
+                  Width="28" Stretch="Uniform" VerticalAlignment="Center" Margin="0 2 8 0" />
             <TextBlock Text="Audio Player" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
                        Foreground="{DynamicResource {x:Static adonis:Brushes.ForegroundBrush}}" />
         </StackPanel>

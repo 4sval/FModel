@@ -4,6 +4,8 @@
         xmlns:selector="clr-namespace:FModel.ViewModels.GameSelector" xmlns:local="clr-namespace:FModel"
         xmlns:adonis="clr-namespace:AdonisUI;assembly=AdonisUI">
     <SolidColorBrush x:Key="SelectedRow" Color="{DynamicResource {x:Static adonis:Colors.AccentColor}}" Opacity=".065" />
+    <SolidColorBrush x:Key="RowHover" Color="#292934" />
+    <SolidColorBrush x:Key="SecondaryButton" Color="#30303D" />
     <Color x:Key="RemovalColor">#833B40</Color>
     <SolidColorBrush x:Key="RemovalBrush" Color="{StaticResource RemovalColor}" />
     <SolidColorBrush x:Key="RemovalRow" Color="{StaticResource RemovalColor}" Opacity=".25" />
@@ -31,22 +33,88 @@
         </Grid>
     </ControlTemplate>
 
+    <Style x:Key="DetectionTitle" TargetType="TextBlock">
+        <Setter Property="Text" Value="Detecting Games" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsConfiguring}" Value="True">
+                <Setter Property="Text" Value="Scan a folder" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsReviewing}" Value="True">
+                <Setter Property="Text" Value="Review detected games" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DetectionDescription" TargetType="TextBlock">
+        <Setter Property="Text" Value="Searching Steam, Epic and other supported launchers for installed games." />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFolderScan}" Value="True">
+                <Setter Property="Text" Value="Search for Unreal Engine projects in the selected folder and its subfolders. You will be able to review the results before profiles are added." />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Progress.IsReviewing}" Value="True">
+                <Setter Property="Text" Value="Choose which games to add to your library." />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="ToggleAllGames" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Content" Value="Select all" />
+        <Setter Property="Background" Value="{StaticResource SecondaryButton}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Width" Value="106" />
+        <Setter Property="Height" Value="34" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding AllSelected}" Value="True">
+                <Setter Property="Content" Value="Deselect all" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="AddDetectedGames" TargetType="TextBlock">
+        <Setter Property="Text" Value="{Binding SelectedCount, StringFormat='Add {0} games'}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding SelectedCount}" Value="1">
+                <Setter Property="Text" Value="Add 1 game" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DetectionRow" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static adonis:Brushes.ForegroundBrush}}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Row" Background="Transparent" Padding="14,7,18,7" BorderThickness="4,0,0,0">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Row" Property="Opacity" Value=".75" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource RowHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedRow}" />
+                            <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="DetectionStatus" TargetType="TextBlock">
+        <Setter Property="MinWidth" Value="58" />
+        <Setter Property="TextAlignment" Value="Right" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="12,0,0,0" />
         <Setter Property="Text" Value="{Binding Status}" />
-        <Setter Property="Foreground" Value="Silver" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Status}" Value="{x:Static selector:EDetectionStatus.Existing}">
-                <Setter Property="Foreground" Value="#ADBDDC" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding Status}" Value="{x:Static selector:EDetectionStatus.Failed}">
-                <Setter Property="Foreground" Value="#FF887F" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding Status}" Value="{x:Static selector:EDetectionStatus.Ready}">
-                <Setter Property="Text" Value="Ready to add" />
-                <Setter Property="Foreground" Value="#42DFAC" />
+            <DataTrigger Binding="{Binding CanSelect}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
             </DataTrigger>
         </Style.Triggers>
     </Style>

@@ -33,11 +33,15 @@ public partial class GameSelector
     private readonly SemaphoreSlim _workers = new(3);
 
     private CancellationTokenSource _scan;
+
     private GameDetectionViewModel _detection;
+
+    private DetectedGameViewModel _detectionAnchor;
+    private GameProfileViewModel _removalAnchor;
+
     private GameProfileViewModel _beforeScan;
     private GameProfileViewModel _draft;
     private GameProfileViewModel _editing;
-    private GameProfileViewModel _removalAnchor;
     private string _focusedPath;
     private string _sort = nameof(GameProfileViewModel.Name);
     private ListSortDirection _direction;
@@ -251,14 +255,11 @@ public partial class GameSelector
             if (row.DataContext is not GameProfileViewModel { CanRemove: true } game)
                 return;
 
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && ToggleRemovalRange(game))
-            {
-                e.Handled = true;
-            }
-            else
-            {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                e.Handled = ToggleRemovalRange(game);
+
+            if (!e.Handled)
                 _removalAnchor = game;
-            }
         }
         else if (row.IsSelected)
         {
@@ -267,22 +268,32 @@ public partial class GameSelector
         }
     }
 
+    private static bool ApplyRange<T>(System.Collections.IList items, T anchor, T target, Action<T> apply) where T : class
+    {
+        if (anchor == null)
+            return false;
+
+        var start = items.IndexOf(anchor);
+        var end = items.IndexOf(target);
+        if (start < 0 || end < 0)
+            return false;
+
+        for (var i = Math.Min(start, end); i <= Math.Max(start, end); i++)
+            apply((T) items[i]);
+
+        return true;
+    }
+
     private bool ToggleRemovalRange(GameProfileViewModel target)
     {
         if (_removalAnchor == null || _collapsedSections.Contains(_removalAnchor.Section))
             return false;
 
-        var start = Games.Items.IndexOf(_removalAnchor);
-        var end = Games.Items.IndexOf(target);
-        if (start < 0 || end < 0)
-            return false;
-
         var select = !Games.SelectedItems.Contains(target);
-        for (var i = Math.Min(start, end); i <= Math.Max(start, end); i++)
+        return ApplyRange(Games.Items, _removalAnchor, target, game =>
         {
-            var game = (GameProfileViewModel) Games.Items[i];
             if (!game.CanRemove || _collapsedSections.Contains(game.Section) || Games.SelectedItems.Contains(game) == select)
-                continue;
+                return;
 
             if (select)
             {
@@ -292,9 +303,7 @@ public partial class GameSelector
             {
                 Games.SelectedItems.Remove(game);
             }
-        }
-
-        return true;
+        });
     }
 
     private void OnResetChanges(object sender, RoutedEventArgs e) => ShowProfile(_editing);
@@ -792,7 +801,7 @@ public partial class GameSelector
         }
     }
 
-    private void OnClear(object sender, RoutedEventArgs e)
+    private void OnOpenMenu(object sender, RoutedEventArgs e)
     {
         var button = (Button) sender;
         button.ContextMenu.PlacementTarget = button;
@@ -892,25 +901,82 @@ public partial class GameSelector
 
     private async void OnDetect(object sender, RoutedEventArgs e)
     {
-        using var scan = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        _scan = scan;
-        _beforeScan = Games.SelectedItem as GameProfileViewModel;
-        _detection = new GameDetectionViewModel(_model);
+        BeginDetection();
+        await ScanGames();
+    }
+
+    private void OnDetectFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Choose a folder to scan for games",
+            InitialDirectory = _detection?.Progress.CurrentPath ?? ""
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        if (!GamePath.IsAllowed(dialog.FolderName))
+        {
+            Notice.Text = GamePath.Warning;
+            return;
+        }
+
+        BeginDetection(dialog.FolderName);
+    }
+
+    private void BeginDetection(string folder = null)
+    {
+        if (_detection == null)
+            _beforeScan = Games.SelectedItem as GameProfileViewModel;
+
+        _detection = new GameDetectionViewModel(_model, folder);
         Detection.DataContext = _detection;
         Select(null);
         Search.Clear();
+    }
 
-        await _detection.ScanAsync((game, token) => Inspect(game, token: token), scan.Token);
+    private async void OnScanFolder(object sender, RoutedEventArgs e) => await ScanGames();
+
+    private async Task ScanGames()
+    {
+        using var scan = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _scan = scan;
+        await _detection.ScanAsync((int) ScanDepth.Value, (game, token) => Inspect(game, token: token), scan.Token);
         _scan = null;
     }
 
     private void OnStop(object sender, RoutedEventArgs e) => _scan?.Cancel();
 
+    private void OnDetectionRowClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not ToggleButton { DataContext: DetectedGameViewModel { CanSelect: true } target })
+            return;
+
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            var select = !target.IsSelected;
+            e.Handled = ApplyRange(_detection.Results, _detectionAnchor, target, result => result.IsSelected = select);
+        }
+
+        if (!e.Handled)
+            _detectionAnchor = target;
+    }
+
+    private void OnToggleAllGames(object sender, RoutedEventArgs e)
+    {
+        _detectionAnchor = null;
+        _detection.AllSelected = !_detection.AllSelected;
+    }
+
     private void OnConfirmGames(object sender, RoutedEventArgs e)
     {
-        var count = _detection.Pending.Count;
+        var count = _detection.SelectedCount;
+        if (count == 0)
+            return;
+
         GameProfileViewModel first = null;
-        foreach (var candidate in _detection.Pending)
+        foreach (var candidate in _detection.SelectedGames)
         {
             var game = _model.SaveProfile(candidate).Game;
             first ??= game;
@@ -924,6 +990,7 @@ public partial class GameSelector
 
     private void EndReview(GameProfileViewModel selected)
     {
+        _detectionAnchor = null;
         _detection = null;
         Detection.DataContext = null;
         Select(selected);

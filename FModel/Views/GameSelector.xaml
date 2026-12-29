@@ -4,6 +4,7 @@
         xmlns:adonis="clr-namespace:AdonisUI;assembly=AdonisUI"
         xmlns:extensions="clr-namespace:AdonisUI.Extensions;assembly=AdonisUI"
         xmlns:converters="clr-namespace:FModel.Views.Resources.Converters"
+        xmlns:services="clr-namespace:FModel.Services"
         xmlns:controls="clr-namespace:FModel.Views.Resources.Controls" Title="Game Selector" TitleVisibility="Collapsed"
         IconVisibility="Collapsed" WindowStartupLocation="CenterScreen" Width="1390" Height="770" MinWidth="930"
         MinHeight="540" FontSize="13" Background="#2A2A35" Foreground="#FAFAFD" AllowDrop="True" Loaded="OnLoaded"
@@ -185,7 +186,7 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Row" Property="Background" Value="#292934" />
+                                                <Setter TargetName="Row" Property="Background" Value="{StaticResource RowHover}" />
                                             </Trigger>
                                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                                                 <Setter TargetName="Row" Property="Background" Value="#1136B77C" />
@@ -334,7 +335,7 @@
                                                 Width="13" Height="14" />
                                     </Button>
                                 </StackPanel>
-                                <CheckBox x:Name="RemovalCheck" Grid.Column="4" HorizontalAlignment="Center"
+                                <CheckBox x:Name="RemovalCheck" Grid.Column="4" HorizontalAlignment="Right"
                                         VerticalAlignment="Center" Visibility="Collapsed" Focusable="False"
                                         IsHitTestVisible="False"
                                         IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=OneWay}">
@@ -634,37 +635,89 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource FolderSearchOutlineIcon}" Width="21" Height="21"
                                     Stretch="Uniform" Fill="White" Margin="0,2,8,0" />
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="21" />
+                            <TextBlock Style="{StaticResource DetectionTitle}" FontWeight="SemiBold" FontSize="21" />
                         </StackPanel>
-                        <TextBlock Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
-                                Text="Review games found in Steam, Epic and other supported launchers. Confirm to add new profiles or decline to discard them."
+                        <TextBlock Style="{StaticResource DetectionDescription}" DataContext="{Binding DataContext, ElementName=Detection}"
+                                Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
                                 TextWrapping="Wrap" Margin="0,4,0,16" />
+                        <StackPanel Visibility="{Binding IsConfiguring, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Grid UseLayoutRounding="True">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBox Style="{StaticResource Field}" IsReadOnly="True"
+                                        Text="{Binding CurrentPath, Mode=OneWay}" />
+                                <Button Grid.Column="1" Style="{StaticResource Browse}" ToolTip="Change scan folder"
+                                        Click="OnDetectFolder">
+                                    <Path Data="{StaticResource FolderIconAlt}" Fill="#F6C572" Stretch="Uniform"
+                                            Width="15" Height="15" />
+                                </Button>
+                                <TextBlock Grid.Row="1" Text="Search depth" FontSize="15" FontWeight="SemiBold"
+                                        Margin="0,16,0,0" />
+                                <Slider x:Name="ScanDepth" Grid.Row="2" Minimum="1"
+                                        Maximum="{Binding Source={x:Static services:GameDiscoveryService.MaxSearchDepth}, Mode=OneTime}"
+                                        Value="2" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        TickPlacement="BottomRight" Margin="0,10,0,8" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Value, ElementName=ScanDepth}"
+                                        TextAlignment="Center" VerticalAlignment="Center" Margin="6,0,0,4" FontSize="15"
+                                        FontWeight="SemiBold" />
+                            </Grid>
+                            <TextBlock TextWrapping="Wrap"
+                                    Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
+                                    Text="Search depth limits how many levels of subfolders FModel checks for Unreal Engine projects." />
+                        </StackPanel>
                         <ProgressBar Value="{Binding Completed, Mode=OneWay}" Maximum="{Binding Total}"
+                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibilityConverter}}"
                                 IsIndeterminate="{Binding IsDiscovering}" Height="10"
                                 Foreground="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" />
                         <TextBlock Text="{Binding Status}" FontWeight="SemiBold" FontSize="15" Margin="0,12,0,6"
-                                TextWrapping="Wrap" />
+                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <TextBlock Text="{Binding CurrentPath}"
+                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
                                 TextTrimming="CharacterEllipsis" Margin="0,0,0,14" />
                     </StackPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Divider}" BorderThickness="0,0,0,1"
+                            Padding="0,0,0,12" Margin="0,0,0,6"
+                            Visibility="{Binding Progress.IsReviewing, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToggleAllGames}" Click="OnToggleAllGames"
+                                    Visibility="{Binding Progress.HasChoices, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding Progress.Status}" FontWeight="SemiBold" FontSize="15"
+                                    VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Template="{StaticResource ProfileScrollViewer}"
+                            Margin="-18,0,-18,0">
                         <ItemsControl ItemsSource="{Binding Results}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="0,8,6,8">
-                                        <ContentControl Content="{Binding Game}"
-                                                ContentTemplate="{StaticResource Cover}" Width="54" Height="54"
-                                                Margin="0,0,10,0" />
-                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource DetectionStatus}" />
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Game.Name}" FontSize="15" FontWeight="SemiBold"
-                                                    TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Game.Directory}"
-                                                    Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
-                                                    TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                    </DockPanel>
+                                    <ToggleButton Style="{StaticResource DetectionRow}" IsChecked="{Binding IsSelected}"
+                                            PreviewMouseLeftButtonDown="OnDetectionRowClick"
+                                            IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding Game.Name}">
+                                        <DockPanel>
+                                            <ContentControl Content="{Binding Game}"
+                                                    ContentTemplate="{StaticResource Cover}" Width="54" Height="54"
+                                                    Margin="0,0,10,0" />
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource DetectionStatus}" />
+                                            <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                    Visibility="{Binding CanSelect, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    IsHitTestVisible="False" Focusable="False" IsChecked="{Binding IsSelected, Mode=OneWay}" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Game.Name}" FontSize="15" FontWeight="SemiBold"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Game.Directory}"
+                                                        Foreground="{DynamicResource {x:Static adonis:Brushes.DisabledForegroundBrush}}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </ToggleButton>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -683,14 +736,20 @@
                             <TextBlock Text="Add Game" />
                         </StackPanel>
                     </Button>
-                    <Button Background="#2E8B57" Click="OnDetect" Width="135" Margin="10,0">
+                    <Button Background="#2E8B57" Click="OnOpenMenu" Width="135" Margin="10,0">
+                        <Button.ContextMenu>
+                            <ContextMenu Placement="Top">
+                                <MenuItem Header="Scan a folder" Click="OnDetectFolder" />
+                                <MenuItem Header="Scan installed games" Click="OnDetect" ToolTip="Search Steam, Epic and other supported launchers" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource FolderSearchOutlineIcon}" Width="18" Height="18"
                                     Stretch="Uniform" Fill="White" Margin="0,0,9,0" />
                             <TextBlock Text="Detect Games" />
                         </StackPanel>
                     </Button>
-                    <Button Background="{StaticResource RemovalBrush}" Click="OnClear" Width="135" ToolTip="Remove game profiles">
+                    <Button Background="{StaticResource RemovalBrush}" Click="OnOpenMenu" Width="135" ToolTip="Remove game profiles">
                         <Button.ContextMenu>
                             <ContextMenu Placement="Top">
                                 <MenuItem Header="Remove selection" Click="OnChooseRemoval" />
@@ -718,13 +777,21 @@
                 </StackPanel>
                 <StackPanel x:Name="DetectionActions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed"
                         DataContext="{Binding DataContext.Progress, ElementName=Detection}">
-                    <Button Content="Stop" Width="135" Click="OnStop"
+                    <StackPanel Orientation="Horizontal"
+                            Visibility="{Binding IsConfiguring, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Content="Scan" Width="135" Click="OnScanFolder"
+                                Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" />
+                        <Button Content="Cancel" Width="135" Margin="12,0,0,0" Click="OnDeclineGames" />
+                    </StackPanel>
+                    <Button Content="Stop" Width="135" Click="OnStop" Background="{StaticResource RemovalBrush}"
                             Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibilityConverter}}" />
                     <StackPanel Orientation="Horizontal"
                             Visibility="{Binding IsReviewing, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <Button IsEnabled="{Binding CanConfirm}" Content="Confirm" Width="135" Click="OnConfirmGames"
-                                Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" />
-                        <Button x:Name="DeclineGames" Content="Decline" Width="135" Margin="12,0,0,0"
+                        <Button DataContext="{Binding DataContext, ElementName=Detection}" IsEnabled="{Binding CanConfirm}"
+                                Width="135" Click="OnConfirmGames" Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}">
+                            <TextBlock Style="{StaticResource AddDetectedGames}" />
+                        </Button>
+                        <Button Content="Cancel" Width="135" Margin="12,0,0,0"
                                 Click="OnDeclineGames" />
                     </StackPanel>
                 </StackPanel>
@@ -737,7 +804,7 @@
                     <Button x:Name="Accept" Content="Select Game"
                             Background="{StaticResource {x:Static adonis:Brushes.AccentBrush}}" Click="OnAccept"
                             Width="135" IsDefault="True" />
-                    <Button Content="Cancel" IsCancel="True" Width="135" Margin="12,0,0,0" Background="#30303D" />
+                    <Button Content="Cancel" IsCancel="True" Width="135" Margin="12,0,0,0" Background="{StaticResource SecondaryButton}" />
                 </StackPanel>
                 <TextBlock x:Name="Notice" VerticalAlignment="Center" TextWrapping="Wrap" Margin="14,0"
                         Foreground="#FFD18A" />
