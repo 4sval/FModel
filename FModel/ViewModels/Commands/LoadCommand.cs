@@ -309,7 +309,7 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
 
             if (loaded.TryGetValue(asset, out var file))
             {
-                if (asset is VfsEntry entry && file is VfsEntry existingEntry && entry.Vfs.ReadOrder < existingEntry.Vfs.ReadOrder)
+                if (asset is VfsEntry entry && file is VfsEntry existingEntry && entry.Vfs.CompareTo(existingEntry.Vfs) < 0)
                     continue;
 
                 loaded.Remove(file);
