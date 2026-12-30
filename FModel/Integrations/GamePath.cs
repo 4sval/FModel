@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Frozen;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace FModel.Integrations;
 
@@ -69,6 +70,10 @@ public static class GamePath
         if (!item.Exists || !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
             return true;
 
-        return item.ResolveLinkTarget(true) is { } target && IsAllowed(target, depth + 1);
+        if (item.LinkTarget is { } link &&
+            Regex.IsMatch(link, @"Volume\{[0-9a-fA-F-]{36}\}\\?$"))
+            return true;
+
+        return item.ResolveLinkTarget(true) is {  } target && IsAllowed(target, depth + 1);
     }
 }
