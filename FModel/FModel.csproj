@@ -123,12 +123,12 @@
     <EmbeddedResource Include="Resources\fa-regular-400.otf" />
   </ItemGroup>
 
-  <!-- For FModel/Integrations/GamePathDialog.cs -->
+  <!-- For GamePath and GamePathDialog -->
   <Target Name="GenerateGamePathDialogBindings" BeforeTargets="PrepareForBuild">
     <ItemGroup>
       <AdditionalFiles Include="$(IntermediateOutputPath)NativeMethods.txt" />
     </ItemGroup>
-    <WriteLinesToFile File="$(IntermediateOutputPath)NativeMethods.txt" Lines="FileOpenDialog;IFileDialogCustomize;IFileDialogControlEvents;IFileDialogEvents;SHCreateItemFromParsingName" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)NativeMethods.txt" Lines="FileOpenDialog;IFileDialogCustomize;IFileDialogControlEvents;IFileDialogEvents;SHCreateItemFromParsingName;GetVolumeNameForVolumeMountPoint" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
   <ItemGroup>
