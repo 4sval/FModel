@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Frozen;
 using System.IO;
+using Windows.Win32;
 
 namespace FModel.Integrations;
 
@@ -49,26 +50,47 @@ public static class GamePath
         if (item is FileInfo && !IsAllowedLink(item, depth))
             return false;
 
-        for (; folder.Parent != null; folder = folder.Parent)
+        FileSystemInfo child = item as FileInfo;
+        for (; folder.Parent != null; child = folder, folder = folder.Parent)
         {
-            if (folder.Parent.Parent == null && _systemFolders.Contains(folder.Name.TrimEnd(' ', '.')))
+            if (folder.Parent.Parent == null && IsSystemFolder(folder))
                 return false;
 
             if (folder.FullName.Equals(_windowsFolder, StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            if (!IsAllowedLink(folder, depth))
+            if (!IsAllowedLink(folder, depth, child))
                 return false;
         }
 
         return true;
     }
 
-    private static bool IsAllowedLink(FileSystemInfo item, int depth)
+    private static bool IsSystemFolder(DirectoryInfo folder) => _systemFolders.Contains(folder.Name.TrimEnd(' ', '.'));
+
+    private static bool IsAllowedLink(FileSystemInfo item, int depth, FileSystemInfo child = null)
     {
         if (!item.Exists || !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
             return true;
 
+        if (item is DirectoryInfo && IsVolumeMountPoint(item.FullName))
+        {
+            if (child == null)
+                return false;
+
+            return child is not DirectoryInfo folder || !IsSystemFolder(folder);
+        }
+
         return item.ResolveLinkTarget(true) is { } target && IsAllowed(target, depth + 1);
+    }
+
+    private static bool IsVolumeMountPoint(string path)
+    {
+        if (!Path.EndsInDirectorySeparator(path))
+            path += Path.DirectorySeparatorChar;
+
+        // https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getvolumenameforvolumemountpointw
+        // "The length of the output buffer, in TCHARs. A reasonable size for the buffer to accommodate the largest possible volume GUID path is 50 characters."
+        return PInvoke.GetVolumeNameForVolumeMountPoint(path, stackalloc char[50]);
     }
 }
