@@ -67,16 +67,23 @@ public class SearchViewModel : ViewModel
     public SearchViewModel()
     {
         SearchResults = [];
-        SearchResultsView = new ListCollectionView(SearchResults)
-        {
-            Filter = e => ItemFilter(e, FilterText.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)),
-        };
+        SearchResultsView = new ListCollectionView(SearchResults);
         ResultsCount = SearchResultsView.Count;
     }
 
     public void RefreshFilter()
     {
-        SearchResultsView.Refresh();
+        ClearValidationErrors(nameof(FilterText));
+        try
+        {
+            // Assigning the filter refreshes the view. Build it once per search, not once per file.
+            SearchResultsView.Filter = CreateFilter();
+        }
+        catch (RegexParseException ex)
+        {
+            AddValidationError(nameof(FilterText), ex.Message);
+        }
+        RaiseErrorsChanged(nameof(FilterText));
         ResultsCount = SearchResultsView.Count;
     }
 
@@ -130,21 +137,21 @@ public class SearchViewModel : ViewModel
         SearchResults.AddRange(sorted);
     }
 
-    private bool ItemFilter(object item, IEnumerable<string> filters)
+    private Predicate<object> CreateFilter()
     {
-        if (item is not GameFile entry)
-            return true;
+        if (string.IsNullOrEmpty(FilterText))
+            return null;
 
-        if (!HasRegexEnabled)
+        if (HasRegexEnabled)
         {
-            var comparison = HasMatchCaseEnabled ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            return filters.All(x => x.Contains('/')
-                ? entry.Path.Contains(x, comparison)
-                : entry.Name.Contains(x, comparison) || entry.Folder.Contains(x, comparison));
+            var regex = new Regex(FilterText, HasMatchCaseEnabled ? RegexOptions.None : RegexOptions.IgnoreCase);
+            return item => item is not GameFile entry || regex.IsMatch(entry.Path);
         }
 
-        var o = RegexOptions.None;
-        if (!HasMatchCaseEnabled) o |= RegexOptions.IgnoreCase;
-        return new Regex(FilterText, o).Match(entry.Path).Success;
+        var filters = FilterText.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var comparison = HasMatchCaseEnabled ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return item => item is not GameFile entry || filters.All(x => x.Contains('/')
+            ? entry.Path.Contains(x, comparison)
+            : entry.Name.Contains(x, comparison) || entry.Folder.Contains(x, comparison));
     }
 }

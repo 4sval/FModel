@@ -59,9 +59,12 @@ public class ViewModel : INotifyPropertyChanged, INotifyDataErrorInfo, IDataErro
     }
 
     public event PropertyChangedEventHandler PropertyChanged;
-#pragma warning disable 67
     public event EventHandler<DataErrorsChangedEventArgs> ErrorsChanged;
-#pragma warning disable 67
+
+    protected void RaiseErrorsChanged(string propertyName)
+    {
+        ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
+    }
 
     protected void RaisePropertyChanged(string propertyName)
     {
