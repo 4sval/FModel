@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using CUE4Parse_Conversion;
-using CUE4Parse_Conversion.Dto;
+using CUE4Parse_Conversion.Dto.World;
 
 namespace FModel.ViewModels;
 
